@@ -27,6 +27,7 @@ export interface ScreenerResponse {
   source: string;
   timestamp: string;
   items: StockItem[];
+  available_sectors?: string[];
 }
 
 export interface MagicFormulaDetails {
@@ -246,6 +247,12 @@ export interface MaterialEventItem {
   items: string[];
   summary: string;
   sec_url: string;
+  attachments?: {
+    title: string;
+    document: string;
+    document_type?: string;
+    url: string;
+  }[];
 }
 
 export interface MaterialEventsResponse {

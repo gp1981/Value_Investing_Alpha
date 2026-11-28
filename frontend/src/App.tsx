@@ -12,8 +12,20 @@ export const App: React.FC = () => {
   const [items, setItems] = useState<StockItem[]>([]);
   const [source, setSource] = useState<string>('INIT');
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
+  const [totalCount, setTotalCount] = useState<number>(0);
+
+  // Multi-tab ticker system: each open ticker gets a tab
+  const [openTickers, setOpenTickers] = useState<string[]>([]);
+  const [activeTicker, setActiveTicker] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<'SCREENER' | 'SUPERINVESTORS' | 'METHODOLOGY'>('SCREENER');
+
+  // Pagination & Full-Dataset Filter State
+  const [page, setPage] = useState<number>(0);
+  const [pageSize, setPageSize] = useState<number>(100);
+  const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
+  const [multiFilters, setMultiFilters] = useState<Record<string, string[]>>({});
+  const [availableSectors, setAvailableSectors] = useState<string[]>([]);
+  const [debouncedQueryKey, setDebouncedQueryKey] = useState<string>('');
 
   // Authentication State
   const [user, setUser] = useState<any>(() => {
@@ -44,6 +56,28 @@ export const App: React.FC = () => {
     try { return JSON.parse(val); } catch { return null; }
   }
 
+  const handleSelectTicker = (ticker: string) => {
+    if (!openTickers.includes(ticker)) {
+      setOpenTickers((prev) => [...prev, ticker]);
+    }
+    setActiveTicker(ticker);
+  };
+
+  const handleCloseTicker = (ticker: string) => {
+    setOpenTickers((prev) => {
+      const next = prev.filter((t) => t !== ticker);
+      if (activeTicker === ticker) {
+        setActiveTicker(next.length > 0 ? next[next.length - 1] : null);
+      }
+      return next;
+    });
+  };
+
+  const handleCloseAllTickers = () => {
+    setOpenTickers([]);
+    setActiveTicker(null);
+  };
+
   const handleAuthSuccess = (newToken: string, newUser: any) => {
     setToken(newToken);
     setUser(newUser);
@@ -62,11 +96,31 @@ export const App: React.FC = () => {
     } catch {}
   };
 
+  // Debounce text search & column filters so full-dataset backend queries stay snappy
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQueryKey(JSON.stringify({ search, columnFilters, multiFilters }));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search, columnFilters, multiFilters]);
+
+  const buildColFiltersParam = () => {
+    const merged: Record<string, string | string[]> = {};
+    Object.entries(columnFilters).forEach(([k, v]) => {
+      if (v && v.trim()) merged[k] = v.trim();
+    });
+    Object.entries(multiFilters).forEach(([k, arr]) => {
+      if (arr && arr.length > 0) merged[k] = arr;
+    });
+    return Object.keys(merged).length > 0 ? JSON.stringify(merged) : '';
+  };
+
   const fetchResults = async () => {
     setIsLoading(true);
     try {
       const params = new URLSearchParams({
-        limit: '100',
+        limit: pageSize.toString(),
+        offset: (page * pageSize).toString(),
         sort_by: sortBy,
         sort_order: sortOrder,
         min_market_cap: minCap.toString(),
@@ -74,6 +128,13 @@ export const App: React.FC = () => {
 
       if (selectedSector !== 'ALL') {
         params.append('sector', selectedSector);
+      }
+      if (search.trim()) {
+        params.append('search', search.trim());
+      }
+      const cfParam = buildColFiltersParam();
+      if (cfParam) {
+        params.append('col_filters', cfParam);
       }
 
       const headers: Record<string, string> = {};
@@ -88,88 +149,25 @@ export const App: React.FC = () => {
       const data: ScreenerResponse = await res.json();
       setItems(data.items);
       setSource(data.source);
+      setTotalCount(data.total_count);
+      if (data.available_sectors) {
+        setAvailableSectors(data.available_sectors);
+      }
     } catch (err) {
       console.warn('API error, falling back to local preview:', err);
-      // Fallback preview data so the user always has a responsive interface
       setItems([
         {
-          rank: 1,
-          ticker: 'AAPL',
-          company_name: 'Apple Inc.',
-          sector: 'Technology',
-          sic_code: 3571,
-          price: 225.50,
-          market_cap: 3450000000000,
-          enterprise_value: 3520000000000,
-          ebit: 123000000000,
-          earnings_yield: 0.0349,
-          return_on_capital: 0.582,
-          magic_formula_rank: 1,
-          reproduction_value_per_share: 22.88,
-          epv_per_share: 60.29,
-          epv_margin_of_safety: -0.73,
-          traffic_light: 'GREEN',
-          wc_anomaly: 'NORMAL',
-        },
-        {
-          rank: 2,
-          ticker: 'MSFT',
-          company_name: 'Microsoft Corporation',
-          sector: 'Technology',
-          sic_code: 7372,
-          price: 420.25,
-          market_cap: 3120000000000,
-          enterprise_value: 3150000000000,
-          ebit: 109000000000,
-          earnings_yield: 0.0346,
-          return_on_capital: 0.421,
-          magic_formula_rank: 2,
-          reproduction_value_per_share: 55.18,
-          epv_per_share: 110.03,
-          epv_margin_of_safety: -0.74,
-          traffic_light: 'GREEN',
-          wc_anomaly: 'NORMAL',
-        },
-        {
-          rank: 3,
-          ticker: 'GOOGL',
-          company_name: 'Alphabet Inc.',
-          sector: 'Communication Services',
-          sic_code: 7370,
-          price: 178.10,
-          market_cap: 2210000000000,
-          enterprise_value: 2110000000000,
-          ebit: 95000000000,
-          earnings_yield: 0.045,
-          return_on_capital: 0.365,
-          magic_formula_rank: 3,
-          reproduction_value_per_share: 30.65,
-          epv_per_share: 57.46,
-          epv_margin_of_safety: -0.68,
-          traffic_light: 'GREEN',
-          wc_anomaly: 'NORMAL',
-        },
-        {
-          rank: 4,
-          ticker: 'TXN',
-          company_name: 'Texas Instruments Inc.',
-          sector: 'Semiconductors',
-          sic_code: 3674,
-          price: 195.40,
-          market_cap: 178000000000,
-          enterprise_value: 182000000000,
-          ebit: 6500000000,
-          earnings_yield: 0.0357,
-          return_on_capital: 0.285,
-          magic_formula_rank: 4,
-          reproduction_value_per_share: 35.13,
-          epv_per_share: 53.51,
-          epv_margin_of_safety: -0.72,
-          traffic_light: 'YELLOW',
-          wc_anomaly: 'NORMAL',
+          rank: 1, ticker: 'AAPL', company_name: 'Apple Inc.', sector: 'Technology',
+          sic_code: 3571, price: 225.50, market_cap: 3450000000000,
+          enterprise_value: 3520000000000, ebit: 123000000000,
+          earnings_yield: 0.0349, return_on_capital: 0.582,
+          magic_formula_rank: 1, reproduction_value_per_share: 22.88,
+          epv_per_share: 60.29, epv_margin_of_safety: -0.73,
+          traffic_light: 'GREEN', wc_anomaly: 'NORMAL',
         },
       ]);
       setSource('DEMO');
+      setTotalCount(1);
     } finally {
       setIsLoading(false);
     }
@@ -177,17 +175,24 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     fetchResults();
-  }, [minCap, sortBy, sortOrder, selectedSector]);
+  }, [minCap, sortBy, sortOrder, selectedSector, page, pageSize, debouncedQueryKey]);
 
   const getExportParams = () => {
     const params = new URLSearchParams({
-      limit: '100',
+      limit: '5000',
       sort_by: sortBy,
       sort_order: sortOrder,
       min_market_cap: minCap.toString(),
     });
     if (selectedSector !== 'ALL') {
       params.append('sector', selectedSector);
+    }
+    if (search.trim()) {
+      params.append('search', search.trim());
+    }
+    const cfParam = buildColFiltersParam();
+    if (cfParam) {
+      params.append('col_filters', cfParam);
     }
     return params.toString();
   };
@@ -200,25 +205,13 @@ export const App: React.FC = () => {
     window.open(`/api/screener/export/excel?${getExportParams()}`, '_blank');
   };
 
-  // Client-side quick filter for text search
-  const filteredItems = useMemo(() => {
-    if (!search.trim()) return items;
-    const q = search.toLowerCase().trim();
-    return items.filter(
-      (item) =>
-        item.ticker.toLowerCase().includes(q) ||
-        item.company_name.toLowerCase().includes(q) ||
-        item.sector.toLowerCase().includes(q)
-    );
-  }, [items, search]);
-
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-terminal-bg select-none">
       {/* 1. Terminal Header with Auth */}
       <Header
         onRefresh={fetchResults}
         isLoading={isLoading}
-        itemCount={filteredItems.length}
+        itemCount={totalCount}
         source={source}
         user={user}
         onOpenAuth={() => setIsAuthModalOpen(true)}
@@ -264,42 +257,71 @@ export const App: React.FC = () => {
           {/* 2. Top Controls & Filters */}
           <Toolbar
             search={search}
-            onSearchChange={setSearch}
+            onSearchChange={(v) => { setSearch(v); setPage(0); }}
             minCap={minCap}
-            onMinCapChange={setMinCap}
-            sortBy={sortBy}
-            onSortByChange={setSortBy}
-            sortOrder={sortOrder}
-            onToggleSortOrder={() => setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
+            onMinCapChange={(v) => { setMinCap(v); setPage(0); }}
             selectedSector={selectedSector}
-            onSectorChange={setSelectedSector}
+            onSectorChange={(v) => { setSelectedSector(v); setPage(0); }}
             onExportCSV={handleExportCSV}
             onExportExcel={handleExportExcel}
           />
 
-          {/* 3. Main Data-Dense Table */}
+          {/* 3. Main Content Area */}
           <main className="flex-1 flex overflow-hidden relative">
             <ScreenerTable
-              items={filteredItems}
-              selectedTicker={selectedTicker}
-              onSelectTicker={(t) => setSelectedTicker(t)}
+              items={items}
+              selectedTicker={activeTicker}
+              onSelectTicker={handleSelectTicker}
               isLoading={isLoading}
+              totalCount={totalCount}
+              page={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              sortBy={sortBy}
+              sortOrder={sortOrder}
+              columnFilters={columnFilters}
+              onColumnFiltersChange={(next) => { setColumnFilters(next); setPage(0); }}
+              multiFilters={multiFilters}
+              onMultiFiltersChange={(next) => { setMultiFilters(next); setPage(0); }}
+              availableSectors={availableSectors}
+              onSortChange={(colKey) => {
+                if (sortBy === colKey) {
+                  setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+                } else {
+                  setSortBy(colKey);
+                  setSortOrder(colKey === 'magic_formula_rank' || colKey === 'ticker' || colKey === 'company_name' || colKey === 'sector' ? 'asc' : 'desc');
+                }
+                setPage(0);
+              }}
             />
 
-            {/* 4. Company Detail Drawer */}
-            <CompanyDrawer
-              ticker={selectedTicker}
-              onClose={() => setSelectedTicker(null)}
-            />
+            {/* Multi-tab Company Drawer */}
+            {activeTicker && (
+              <CompanyDrawer
+                ticker={activeTicker}
+                onClose={() => handleCloseTicker(activeTicker)}
+                openTickers={openTickers}
+                onSelectTickerTab={(t) => setActiveTicker(t)}
+                onCloseTickerTab={handleCloseTicker}
+                onCloseAllTickers={handleCloseAllTickers}
+              />
+            )}
           </main>
         </>
       ) : activeView === 'SUPERINVESTORS' ? (
         <main className="flex-1 flex overflow-hidden relative">
-          <SuperinvestorsView onSelectTicker={(t) => setSelectedTicker(t)} />
-          <CompanyDrawer
-            ticker={selectedTicker}
-            onClose={() => setSelectedTicker(null)}
-          />
+          <SuperinvestorsView onSelectTicker={handleSelectTicker} />
+          {activeTicker && (
+            <CompanyDrawer
+              ticker={activeTicker}
+              onClose={() => handleCloseTicker(activeTicker)}
+              openTickers={openTickers}
+              onSelectTickerTab={(t) => setActiveTicker(t)}
+              onCloseTickerTab={handleCloseTicker}
+              onCloseAllTickers={handleCloseAllTickers}
+            />
+          )}
         </main>
       ) : (
         <main className="flex-1 flex overflow-hidden relative">

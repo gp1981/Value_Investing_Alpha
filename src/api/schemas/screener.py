@@ -68,3 +68,4 @@ class ScreenerResultsResponse(BaseModel):
     source: str = Field(..., description="Data origin: 'cache' or 'live'")
     timestamp: str = Field(..., description="ISO 8601 timestamp of analysis")
     items: List[ScreenerStockItem] = Field(..., description="Ranked list of companies")
+    available_sectors: List[str] = Field(default_factory=list, description="All unique sectors in the pre-filtered dataset")

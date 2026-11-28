@@ -49,9 +49,19 @@ const FORMULAS = [
         notes: 'Subtracts non-interest-bearing operating liabilities (NIBCL) from total assets.',
       },
       {
+        name: 'Asset Reproduction Value per Share (REP / SH)',
+        formula: 'REP / SH = Reproduction Value / Shares Outstanding',
+        notes: 'Per-share tangible asset floor; compares directly against current share price and EPV / SH.',
+      },
+      {
         name: 'Earning Power Value (EPV)',
         formula: 'EPV = [EBIT × (1 − τ)] / WACC',
         notes: 'Steady-state zero-growth value with normalized tax rate τ = 25% and WACC = 10% (sensitivity 8%–12%).',
+      },
+      {
+        name: 'EPV Margin of Safety (EPV MOS)',
+        formula: 'EPV MOS = (EPV/Share − Price) / EPV/Share',
+        notes: 'Positive (GREEN) indicates the stock trades below its Earning Power Value (discount / margin of safety). Negative (RED) indicates it trades at a premium to EPV.',
       },
       {
         name: 'Franchise / Moat Factor',
@@ -104,6 +114,11 @@ const FORMULAS = [
         name: 'Working Capital Divergence (Quality of Earnings)',
         formula: 'AR or Inventory Growth − Revenue Growth > 15%',
         notes: 'Flags potential channel stuffing or inventory obsolescence.',
+      },
+      {
+        name: 'Solvency Traffic Light (SOLV)',
+        formula: 'GREEN: Quick ≥ 2.0 & D/E ≤ 0.33 & D/A ≤ 0.20 | YELLOW: Quick ≥ 1.0 & D/E ≤ 1.00 & D/A ≤ 0.35 | RED: Otherwise',
+        notes: 'Quick Ratio = (Current Assets − Inventory) / Current Liabilities; D/E = Total Debt / Shareholders Equity; D/A = Total Debt / Total Assets. GREEN = fortress balance sheet, YELLOW = moderate leverage, RED = weak liquidity or high leverage.',
       },
     ],
   },

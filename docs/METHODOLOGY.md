@@ -102,9 +102,11 @@ Where:
 *   $\tau = \text{Normalized Tax Rate}$ (standardized at $25\%$ or $0.25$).
 *   $\text{WACC} = \text{Cost of Capital / Discount Rate}$ (derived from the 10-year historical return of the S&P 500 with dividends reinvested).
 
-### 3.3 EPV / Market Cap Ratio (`EPV/MC`)
+### 3.3 EPV / Market Cap Ratio (`EPV/MC`) & EPV Margin of Safety (`EPV MOS`)
 $$\frac{\text{EPV}}{\text{MC}} = \frac{\text{EPV}}{\text{Market Capitalization}}$$
-*   **$\frac{\text{EPV}}{\text{MC}} > 1.0$**: The company trades below the present value of its steady-state earnings, indicating a margin of safety without needing to pay for growth.
+$$\text{EPV MOS} = \frac{\text{EPV per Share} - \text{Price}}{\text{EPV per Share}}$$
+*   **$\frac{\text{EPV}}{\text{MC}} > 1.0$** (or **$\text{EPV MOS} > 0\%$**, displayed in **GREEN**): The company trades below the present value of its steady-state earnings, indicating a margin of safety without needing to pay for growth.
+*   **$\text{EPV MOS} < 0\%$** (displayed in **RED**): The stock trades at a premium above its zero-growth Earning Power Value.
 *   **$\text{EPV} > \text{Reproduction Value}$**: Indicates competitive advantage (Franchise / Moat) where current assets generate returns exceeding reproduction cost.
 
 ---

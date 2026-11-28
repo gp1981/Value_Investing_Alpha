@@ -39,3 +39,25 @@
 .dense-tr:hover {
   background-color: #171d26 !important;
 }
+
+/* Force visible horizontal scrollbar (macOS overlay scrollbars hide by default) */
+.scroll-visible {
+  overflow-x: auto;
+  scrollbar-gutter: stable;
+}
+.scroll-visible::-webkit-scrollbar {
+  height: 8px;
+  display: block;
+}
+.scroll-visible::-webkit-scrollbar-track {
+  background: #0d1117;
+  border-radius: 2px;
+}
+.scroll-visible::-webkit-scrollbar-thumb {
+  background: #30363d;
+  border-radius: 4px;
+  min-width: 40px;
+}
+.scroll-visible::-webkit-scrollbar-thumb:hover {
+  background: #484f58;
+}

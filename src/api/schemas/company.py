@@ -196,6 +196,7 @@ class MaterialEventItem(BaseModel):
     items: List[str] = Field(default_factory=list)
     summary: str = ""
     sec_url: str = ""
+    attachments: List[Dict[str, str]] = Field(default_factory=list)
 
 
 class MaterialEventsResponse(BaseModel):

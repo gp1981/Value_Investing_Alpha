@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, Query, HTTPException, Response
 from typing import Optional, List
 import os
 import io
+import json
+import re
 import pandas as pd
 from datetime import datetime, timezone
 
@@ -177,16 +179,118 @@ def _get_fallback_sample_data() -> List[dict]:
         }
     ]
 
+def _normalize_csv_row(row: dict) -> dict:
+    """Map CSV column names (which may differ from internal field names) to canonical keys."""
+    # CSV has columns like 'ROC (%)', 'EY (%)', 'Magic Formula Rank' etc.
+    # Map them to snake_case keys used by _df_row_to_stock_item
+    mapping = {
+        "ROC (%)": "return_on_capital",
+        "EY (%)": "earnings_yield",
+        "Magic Formula Rank": "magic_formula_rank",
+        "Magic Rank": "magic_formula_rank",
+        "Repro Value": "reproduction_value",
+        "EPV": "epv",
+        "DCF Intrinsic": "dcf_intrinsic",
+        "Output": "traffic_light",
+        "WC Anomaly": "wc_anomaly_signal",
+        "Ticker": "ticker_alt",  # duplicate; prefer lowercase 'ticker'
+    }
+    out = dict(row)
+    for csv_col, internal_key in mapping.items():
+        if csv_col in out and internal_key not in out:
+            val = out[csv_col]
+            # Convert percentage strings/numbers from CSV (e.g. 12.5 -> 0.125)
+            if internal_key in ("return_on_capital", "earnings_yield"):
+                try:
+                    v = float(val) if val is not None and str(val).strip() not in ("", "nan") else 0.0
+                    out[internal_key] = v / 100.0
+                except (ValueError, TypeError):
+                    out[internal_key] = 0.0
+            else:
+                out[internal_key] = val
+    return out
+
+
+SECTOR_KEYWORDS = {
+    "technology": ("software", "computer", "semiconductor", "electronic", "data processing", "telecomm", "communications", "internet", "tech"),
+    "healthcare": ("pharmaceutical", "biological", "surgical", "medical", "health", "medicinal", "electromedical", "diagnostic", "biotech"),
+    "consumer": ("retail", "beverage", "food", "apparel", "restaurant", "eating", "consumer", "household", "store", "motor vehicle", "auto"),
+    "industrial": ("machinery", "equipment", "industrial", "aerospace", "defense", "construction", "metal", "chemical", "railroad", "trucking", "freight", "electrical"),
+    "semiconductors": ("semiconductor",),
+    "energy": ("petroleum", "oil", "gas", "energy", "coal", "electric services", "utilities"),
+}
+
+_PERCENT_COLS = {"earnings_yield", "return_on_capital", "epv_margin_of_safety"}
+
+
+def _matches_sector(row_sector: str, query_sector: str) -> bool:
+    s_low = row_sector.lower()
+    q_low = query_sector.strip().lower()
+    if q_low in SECTOR_KEYWORDS:
+        return any(kw in s_low for kw in SECTOR_KEYWORDS[q_low])
+    return q_low in s_low
+
+
+def _matches_numeric_expr(val: Optional[float], expr: str, is_percent: bool = False) -> bool:
+    if val is None:
+        return False
+    num = val * 100.0 if is_percent else float(val)
+    q = expr.strip()
+    if ".." in q:
+        parts = [p.strip() for p in q.split("..", 1)]
+        try:
+            lo = float(parts[0]) if parts[0] else float("-inf")
+            hi = float(parts[1]) if parts[1] else float("inf")
+            return lo <= num <= hi
+        except ValueError:
+            pass
+    m = re.match(r"^(>=|<=|>|<|=)\s*(-?\d+(?:\.\d+)?)$", q)
+    if m:
+        op, target_s = m.group(1), m.group(2)
+        target = float(target_s)
+        if op == ">=": return num >= target
+        if op == "<=": return num <= target
+        if op == ">": return num > target
+        if op == "<": return num < target
+        if op == "=": return abs(num - target) < 1e-6
+    return q.lower() in str(round(num, 2))
+
+
+def _item_matches_col_filters(item: ScreenerStockItem, parsed_filters: dict) -> bool:
+    for col_key, cond in parsed_filters.items():
+        if isinstance(cond, list):
+            if not cond:
+                continue
+            val_str = str(getattr(item, col_key, "") or "")
+            if val_str not in cond:
+                return False
+        elif isinstance(cond, str) and cond.strip():
+            q = cond.strip()
+            if col_key in ("ticker", "company_name", "sector", "traffic_light"):
+                val_str = str(getattr(item, col_key, "") or "").lower()
+                terms = [t.strip().lower() for t in q.split(",") if t.strip()]
+                if terms and not any(t in val_str for t in terms):
+                    return False
+            else:
+                raw_v = getattr(item, col_key, None)
+                if not _matches_numeric_expr(raw_v, q, is_percent=(col_key in _PERCENT_COLS)):
+                    return False
+    return True
+
+
 def _get_filtered_screener_data(
     limit: int = 50,
+    offset: int = 0,
     sort_by: str = "magic_formula_rank",
     sort_order: str = "asc",
     min_market_cap: float = 50_000_000.0,
     max_market_cap: Optional[float] = None,
     exclude_financials: bool = True,
-    sector: Optional[str] = None
-) -> tuple[List[ScreenerStockItem], str]:
-    """Helper to retrieve and filter screener data."""
+    sector: Optional[str] = None,
+    search: Optional[str] = None,
+    col_filters: Optional[str] = None,
+) -> tuple[List[ScreenerStockItem], str, int, List[str]]:
+    """Helper to retrieve, filter (full-dataset), sort, and paginate screener data."""
     source = "cache"
     data = []
     
@@ -202,6 +306,9 @@ def _get_filtered_screener_data(
         source = "sample"
         data = _get_fallback_sample_data()
 
+    # Normalize column names from CSV
+    data = [_normalize_csv_row(row) for row in data]
+
     # Apply filters
     filtered = []
     for row in data:
@@ -212,69 +319,140 @@ def _get_filtered_screener_data(
             continue
         if exclude_financials and is_financial_or_invalid(row.get("sic_code")):
             continue
-        if sector and sector.lower() not in str(row.get("sector", "")).lower():
+        if sector and not _matches_sector(str(row.get("sector", row.get("industry", ""))), sector):
             continue
+        if search and search.strip():
+            sq = search.strip().lower()
+            t_str = str(row.get("ticker", "")).lower()
+            c_str = str(row.get("company_name", "")).lower()
+            if sq not in t_str and sq not in c_str:
+                continue
         filtered.append(row)
 
-    # Sort
+    # Collect all available sectors from the pre-filtered dataset
+    available_sectors = sorted({
+        str(r.get("sector") or r.get("industry") or "").strip()
+        for r in filtered
+        if str(r.get("sector") or r.get("industry") or "").strip()
+    })
+
+    # Parse optional per-column filters (applies to ENTIRE pre-filtered dataset)
+    parsed_col_filters = {}
+    if col_filters:
+        try:
+            parsed_col_filters = json.loads(col_filters)
+        except Exception:
+            parsed_col_filters = {}
+
     reverse = (sort_order.lower() == "desc")
+    str_cols = {"ticker", "company_name", "sector", "traffic_light"}
+    computed_cols = {"mc_to_fcff_ttm", "mc_to_fcff_5y_avg", "epv_per_share", "reproduction_value_per_share", "epv_margin_of_safety"}
+
+    # If per-column filters or computed-field sorting are active, evaluate on ScreenerStockItems across full dataset
+    if parsed_col_filters or sort_by in computed_cols:
+        items_all = [_df_row_to_stock_item(row, rank=0) for row in filtered]
+        if parsed_col_filters:
+            items_all = [it for it in items_all if _item_matches_col_filters(it, parsed_col_filters)]
+        total_filtered = len(items_all)
+
+        def _item_sort_val(item: ScreenerStockItem):
+            v = getattr(item, sort_by, None)
+            if sort_by in str_cols:
+                return str(v or "").lower()
+            if v is None:
+                return float("-inf") if reverse else float("inf")
+            return float(v)
+
+        items_all.sort(key=_item_sort_val, reverse=reverse)
+        sliced_items = items_all[offset:offset + limit]
+        for i, it in enumerate(sliced_items):
+            it.rank = offset + i + 1
+        return sliced_items, source, total_filtered, available_sectors
+
+    total_filtered = len(filtered)
+
+    def _row_sort_val(row: dict):
+        if sort_by in str_cols:
+            val = row.get(sort_by) or (row.get("industry") if sort_by == "sector" else "") or ""
+            return str(val).lower()
+        try:
+            v = row.get(sort_by)
+            if v is None or (isinstance(v, float) and pd.isna(v)):
+                return float("-inf") if reverse else float("inf")
+            return float(v)
+        except (ValueError, TypeError):
+            return 0.0
+
     try:
-        filtered.sort(key=lambda x: float(x.get(sort_by, 0.0) or 0.0), reverse=reverse)
+        filtered.sort(key=_row_sort_val, reverse=reverse)
     except Exception:
         pass
 
-    sliced = filtered[:limit]
-    items = [_df_row_to_stock_item(row, rank=i+1) for i, row in enumerate(sliced)]
-    return items, source
+    # Paginate: apply offset then limit
+    sliced = filtered[offset:offset + limit]
+    items = [_df_row_to_stock_item(row, rank=offset + i + 1) for i, row in enumerate(sliced)]
+    return items, source, total_filtered, available_sectors
 
 @router.get("/results", response_model=ScreenerResultsResponse)
 def get_screener_results(
-    limit: int = Query(50, ge=1, le=500, description="Max results to return"),
+    limit: int = Query(100, ge=1, le=5000, description="Max results per page"),
+    offset: int = Query(0, ge=0, description="Pagination offset"),
     sort_by: str = Query("magic_formula_rank", description="Column to sort by"),
     sort_order: str = Query("asc", pattern="^(asc|desc)$", description="Sort order"),
     min_market_cap: float = Query(50_000_000.0, description="Minimum market cap"),
     max_market_cap: Optional[float] = Query(None, description="Maximum market cap"),
     exclude_financials: bool = Query(True, description="Filter out financial SIC 6000-6999"),
-    sector: Optional[str] = Query(None, description="Filter by sector")
+    sector: Optional[str] = Query(None, description="Filter by sector"),
+    search: Optional[str] = Query(None, description="Search ticker or company name"),
+    col_filters: Optional[str] = Query(None, description="JSON-encoded per-column filters"),
 ):
-    """Retrieve ranked stock screener results from cache or sample database."""
-    items, source = _get_filtered_screener_data(
+    """Retrieve ranked stock screener results from cache or sample database with full-dataset filtering, sorting, and pagination."""
+    items, source, total_count, available_sectors = _get_filtered_screener_data(
         limit=limit,
+        offset=offset,
         sort_by=sort_by,
         sort_order=sort_order,
         min_market_cap=min_market_cap,
         max_market_cap=max_market_cap,
         exclude_financials=exclude_financials,
-        sector=sector
+        sector=sector,
+        search=search,
+        col_filters=col_filters,
     )
 
     return ScreenerResultsResponse(
-        total_count=len(items),
+        total_count=total_count,
         returned_count=len(items),
         source=source,
         timestamp=datetime.now(timezone.utc).isoformat(),
-        items=items
+        items=items,
+        available_sectors=available_sectors,
     )
 
 @router.get("/export/csv")
 def export_screener_csv(
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(100, ge=1, le=5000),
     sort_by: str = Query("magic_formula_rank"),
     sort_order: str = Query("asc", pattern="^(asc|desc)$"),
     min_market_cap: float = Query(50_000_000.0),
     max_market_cap: Optional[float] = Query(None),
     exclude_financials: bool = Query(True),
-    sector: Optional[str] = Query(None)
+    sector: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    col_filters: Optional[str] = Query(None),
 ):
     """Export currently filtered screener results to CSV."""
-    items, _ = _get_filtered_screener_data(
+    items, _, _, _ = _get_filtered_screener_data(
         limit=limit,
+        offset=0,
         sort_by=sort_by,
         sort_order=sort_order,
         min_market_cap=min_market_cap,
         max_market_cap=max_market_cap,
         exclude_financials=exclude_financials,
-        sector=sector
+        sector=sector,
+        search=search,
+        col_filters=col_filters,
     )
     
     rows = [item.model_dump() for item in items]
@@ -292,23 +470,28 @@ def export_screener_csv(
 
 @router.get("/export/excel")
 def export_screener_excel(
-    limit: int = Query(100, ge=1, le=500),
+    limit: int = Query(100, ge=1, le=5000),
     sort_by: str = Query("magic_formula_rank"),
     sort_order: str = Query("asc", pattern="^(asc|desc)$"),
     min_market_cap: float = Query(50_000_000.0),
     max_market_cap: Optional[float] = Query(None),
     exclude_financials: bool = Query(True),
-    sector: Optional[str] = Query(None)
+    sector: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    col_filters: Optional[str] = Query(None),
 ):
     """Export currently filtered screener results to a formatted Excel workbook."""
-    items, _ = _get_filtered_screener_data(
+    items, _, _, _ = _get_filtered_screener_data(
         limit=limit,
+        offset=0,
         sort_by=sort_by,
         sort_order=sort_order,
         min_market_cap=min_market_cap,
         max_market_cap=max_market_cap,
         exclude_financials=exclude_financials,
-        sector=sector
+        sector=sector,
+        search=search,
+        col_filters=col_filters,
     )
     
     rows = [item.model_dump() for item in items]

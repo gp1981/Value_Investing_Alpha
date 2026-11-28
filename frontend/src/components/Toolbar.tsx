@@ -1,15 +1,11 @@
 import React from 'react';
-import { Search, SlidersHorizontal, Download, FileSpreadsheet } from 'lucide-react';
+import { Search, Download, FileSpreadsheet } from 'lucide-react';
 
 interface ToolbarProps {
   search: string;
   onSearchChange: (val: string) => void;
   minCap: number;
   onMinCapChange: (cap: number) => void;
-  sortBy: string;
-  onSortByChange: (sort: string) => void;
-  sortOrder: 'asc' | 'desc';
-  onToggleSortOrder: () => void;
   selectedSector: string;
   onSectorChange: (sector: string) => void;
   onExportCSV: () => void;
@@ -23,10 +19,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onSearchChange,
   minCap,
   onMinCapChange,
-  sortBy,
-  onSortByChange,
-  sortOrder,
-  onToggleSortOrder,
   selectedSector,
   onSectorChange,
   onExportCSV,
@@ -82,31 +74,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             <option value={2000000000} className="bg-terminal-panel">$2B (Mid)</option>
             <option value={10000000000} className="bg-terminal-panel">$10B (Large)</option>
           </select>
-        </div>
-
-        {/* Sort Select */}
-        <div className="flex items-center gap-1 bg-terminal-bg px-2 py-0.5 rounded border border-terminal-border text-[11px]">
-          <SlidersHorizontal className="w-3 h-3 text-terminal-muted" />
-          <span className="text-terminal-muted">SORT:</span>
-          <select
-            value={sortBy}
-            onChange={(e) => onSortByChange(e.target.value)}
-            className="bg-transparent text-terminal-text focus:outline-none cursor-pointer"
-          >
-            <option value="magic_formula_rank" className="bg-terminal-panel">Magic Formula Rank</option>
-            <option value="earnings_yield" className="bg-terminal-panel">Earnings Yield (EY)</option>
-            <option value="return_on_capital" className="bg-terminal-panel">Return on Capital (ROC)</option>
-            <option value="epv_margin_of_safety" className="bg-terminal-panel">EPV Margin of Safety</option>
-            <option value="market_cap" className="bg-terminal-panel">Market Cap</option>
-          </select>
-
-          <button
-            onClick={onToggleSortOrder}
-            className="text-terminal-cyan hover:text-terminal-green pl-1 ml-1 border-l border-terminal-border transition-colors uppercase font-bold"
-            title="Toggle sort direction"
-          >
-            {sortOrder}
-          </button>
         </div>
 
         {/* Export Triggers */}

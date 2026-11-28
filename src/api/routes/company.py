@@ -431,9 +431,11 @@ def get_company_multiperiod_statements(
             if not rep:
                 continue
             for row in rep.rows:
+                if row.is_abstract:
+                    continue
                 c_low = row.concept.lower()
                 l_low = row.label.lower()
-                if "dilutedshares" in c_low or "weightedaveragenumberofdilutedshares" in c_low or "diluted" in l_low and "share" in l_low:
+                if "dilutedshares" in c_low or "weightedaveragenumberofdilutedshares" in c_low or ("diluted" in l_low and "share" in l_low):
                     for p, v in row.values.items():
                         if v and v > 0 and p not in shares_by_period:
                             shares_by_period[p] = float(v)
@@ -447,6 +449,13 @@ def get_company_multiperiod_statements(
             latest_floating = float(info.get("floatShares") or info.get("sharesOutstanding") or 0) or None
         except Exception:
             latest_floating = None
+
+        # Guard against unit mismatch (e.g., XBRL reporting shares in thousands/millions while statements are in $)
+        if latest_floating and latest_floating > 1_000_000 and shares_by_period:
+            shares_by_period = {
+                p: (v * 1_000_000 if v < 100_000 else v * 1_000 if v < latest_floating / 100 else v)
+                for p, v in shares_by_period.items()
+            }
 
         if not latest_floating and shares_by_period:
             first_p = next(iter(shares_by_period))
@@ -912,11 +921,12 @@ def get_material_events(ticker: str):
 
         if filings:
             for f in filings[:10]:
-                acc = getattr(f, "accession_number", getattr(f, "accession_no", ""))
+                acc = str(getattr(f, "accession_no", "") or getattr(f, "accession_number", "") or "")
                 f_date = str(getattr(f, "filing_date", "") or "")
                 f_url = str(getattr(f, "url", getattr(f, "homepage_url", "")) or "")
                 items: List[str] = []
                 summary = ""
+                attachments: List[Dict[str, str]] = []
                 try:
                     obj = f.obj()
                     if hasattr(obj, "items") and obj.items:
@@ -929,15 +939,34 @@ def get_material_events(ticker: str):
                     if summary:
                         summary = re.sub(r"<[^>]+>", " ", summary)
                         summary = re.sub(r"&nbsp;|&#160;", " ", summary)
-                        summary = re.sub(r"\n{3,}", "\n\n", summary)[:4000]
+                        summary = re.sub(r"\n{3,}", "\n\n", summary)[:6000]
+                except Exception:
+                    pass
+                try:
+                    if hasattr(f, "attachments") and f.attachments:
+                        for att in list(f.attachments)[:20]:
+                            att_doc = str(getattr(att, "document", "") or "")
+                            att_desc = str(getattr(att, "description", "") or getattr(att, "document_type", "") or att_doc)
+                            att_type = str(getattr(att, "document_type", "") or "")
+                            att_url = str(getattr(att, "url", "") or "")
+                            if not att_url and f_url and att_doc:
+                                base_dir = f_url.rsplit("/", 1)[0]
+                                att_url = f"{base_dir}/{att_doc}"
+                            attachments.append({
+                                "title": att_desc,
+                                "document": att_doc,
+                                "document_type": att_type,
+                                "url": att_url,
+                            })
                 except Exception:
                     pass
                 events.append(MaterialEventItem(
                     filing_date=f_date,
-                    accession_number=acc,
+                    accession_number=acc or f"{f_date}-8k",
                     items=items,
                     summary=summary,
                     sec_url=f_url,
+                    attachments=attachments,
                 ))
 
         res = MaterialEventsResponse(ticker=clean_ticker, events=events)
@@ -1173,22 +1202,34 @@ def get_seasonality_analysis(ticker: str):
         if is_df is not None and not is_df.empty:
             q_cols = [c for c in is_df.columns if c not in meta_cols]
             for _, r in is_df.iterrows():
+                if bool(r.get("is_abstract", False)):
+                    continue
                 c_low = str(r.get("concept", "")).lower()
-                if "revenue" in c_low and not rev_map:
+                l_low = str(r.get("label", "")).lower()
+                if ("revenue" in c_low or "sales" in c_low or "revenue" in l_low) and not rev_map:
+                    candidate: Dict[str, float] = {}
                     for p in q_cols:
                         if pd.notnull(r.get(p)):
-                            rev_map[str(p)] = float(r.get(p))
-                    break
+                            candidate[str(p)] = float(r.get(p))
+                    if candidate:
+                        rev_map = candidate
+                        break
 
         if bs_df is not None and not bs_df.empty:
             q_cols = [c for c in bs_df.columns if c not in meta_cols]
             for _, r in bs_df.iterrows():
+                if bool(r.get("is_abstract", False)):
+                    continue
                 c_low = str(r.get("concept", "")).lower()
-                if "inventory" in c_low and not inv_map:
+                l_low = str(r.get("label", "")).lower()
+                if ("inventory" in c_low or "inventories" in c_low or "inventory" in l_low) and not inv_map:
+                    candidate = {}
                     for p in q_cols:
                         if pd.notnull(r.get(p)):
-                            inv_map[str(p)] = float(r.get(p))
-                    break
+                            candidate[str(p)] = float(r.get(p))
+                    if candidate:
+                        inv_map = candidate
+                        break
 
         all_periods = sorted(set(list(rev_map.keys()) + list(inv_map.keys())))
         points: List[SeasonalityQuarterPoint] = []

@@ -28,7 +28,8 @@ Chunk 12: Live SEC Fallback, UX Telemetry & 8-K/Proxy Fix [COMPLETED]
 Chunk 13: FCFF Payback, TRS, Multi-Horizon ROIC & Growth  [COMPLETED]
 Chunk 14: 10Y Quarterly/Annual Statements & Per-Share Mode  [COMPLETED]
 Chunk 15: Non-Recurring CapEx/OpEx, Seasonality & Formulas  [COMPLETED]
-Chunk 16: Guru_Watcher Integration & Monetization Launch  [PENDING]
+Chunk 16: Screener Multi-Page, Per-Col Filter, Drawer & 8-K [COMPLETED]
+Chunk 17: Guru_Watcher Integration & Monetization Launch  [PENDING]
 ```
 
 ---
@@ -204,7 +205,40 @@ Chunk 16: Guru_Watcher Integration & Monetization Launch  [PENDING]
 
 ---
 
-### Chunk 16: `Guru_Watcher` Integration & Monetization Launch (Pending)
+### Chunk 16: Screener Multi-Page, Per-Column Filter/Sort, Multi-Tab Drawer, Financials/Seasonality/8-K Fixes & `edgartools` 6.4.0 Audit (Completed)
+
+- [x] **Multi-Page Screener (Fix 1)**: Added `offset` + `total_count` pagination in `src/api/routes/screener.py` and `App.tsx` / `ScreenerTable.tsx` (`50 / 100 / 250 / 500 / 1000` rows per page, prev/next controls) to browse all 27,000+ tickers in `output/company_data.csv`.
+- [x] **Per-Column Self-Sorting & Self-Filtering (Fix 2)**:
+  - Removed redundant `SORT BY` dropdown from `Toolbar.tsx`.
+  - Clicking any column header in `ScreenerTable.tsx` triggers server-side sorting across all pages (including string & computed fields like `MC/FCFF`, `EPV/SH`, `EPV MOS`, `SOLV`).
+  - Per-column `FILTERS` row adapts to column content: multi-select checkbox popovers for categorical columns (`SECTOR`, `SOLV`), numeric operator/range filters (`>10`, `<5`, `>=15`, `10..50`) for numeric/percentage columns, and comma-separated OR text filters (`AAPL, MSFT`) for text columns, plus a `CLEAR` button.
+- [x] **Resizable Columns & Smart Autofit (Fix 3)**: Added drag-resize handles on every column header and smart `AUTOFIT` button measuring content width.
+- [x] **MC/FCFF 5Y & ROC (%) CSV Mapping (Fixes 4 & 5)**:
+  - Fixed `_normalize_csv_row` in `src/api/routes/screener.py` to map `ROC (%)` and `EY (%)` to `return_on_capital` / `earnings_yield` and always divide by `100.0`.
+  - Added TTM fallback proxy for `mc_to_fcff_5y_avg` when `fcff_5y_avg` is absent from CSV.
+- [x] **EPV MOS & SOLV Documentation (Fix 6)**: Documented `EPV Margin of Safety (EPV MOS)` and `Solvency Traffic Light (SOLV)` (`GREEN`, `YELLOW`, `RED` thresholds) in `MethodologyView.tsx` and `docs/METHODOLOGY.md`.
+- [x] **Financials `$/Share`, Option Toggles & Frozen Column (Fixes 7, 8, 9)**:
+  - Fixed `$/Share` unit scaling mismatch in `src/api/routes/company.py` and prevented double-dividing EPS/per-share/share-count rows in `CompanyDrawer.tsx`.
+  - Replaced single-label buttons with segmented option toggles (`[ANNUAL (10Y) | QUARTERLY (Q1-Q4)]`, `[TOTAL ($) | $/SHARE]`, `[COMPACT ($B/M) | EXACT ($)]`).
+  - Froze the `LINE ITEM (US-GAAP)` column (`sticky left-0`) with `max-w-[250px] truncate` and hover tooltip (`title={row.label}`).
+- [x] **Seasonality & CapEx Fix (Fix 10)**: Fixed early `break` on abstract header rows in `get_seasonality_analysis()` (`src/api/routes/company.py`) so quarterly Revenue & Inventory populate properly.
+- [x] **8-K & Proxy Fix + Attachments (Fix 11)**: Fixed 8-K selection key fallback in `CompanyDrawer.tsx` and added `attachments` extraction in `get_material_events()` (`src/api/routes/company.py` & `schemas/company.py`) with an `ATTACHMENTS` panel in `8-K & Proxy`.
+- [x] **Multi-Tab Ticker Drawer (Enhancement 2)**: Upgraded `App.tsx` and `CompanyDrawer.tsx` with a persistent multi-tab ticker bar (`openTickers`, `activeTicker`, close individual tab, `CLOSE ALL`) working across both Screener and Superinvestors views.
+- [x] **`edgartools` 6.4.0 Audit (Enhancement 1)**: Verified `edgartools==6.4.0` (`lxml` parser, `httpx2`, improved cash flow zero-vs-blank handling) and updated `GEMINI.md` session startup/handoff mandates (including main + detailed commit message format).
+- [x] **Full-Dataset Filtering/Sorting, Sector Mapping, `MC/FCFF 5Y`, `REP/SH` & Per-Ticker Tab Cache (Round 2 Fixes)**:
+  - Removed fake `fcff_5y_avg = fcff_ttm` fallback in `src/api/routes/screener.py` so `MC/FCFF 5Y` displays `—` when 5Y FCFF is absent rather than duplicating `MC/FCFF`.
+  - Added `SECTOR_KEYWORDS` mapping in `src/api/routes/screener.py` so `Technology`, `Healthcare`, `Consumer`, `Industrial`, `Semiconductors`, and `Energy` match SEC SIC industry descriptions in `output/company_data.csv`.
+  - Moved per-column filtering (`col_filters`) and `search` to the backend (`/api/screener/results` & `/api/screener/export/*`) so filtering and sorting apply across the **entire pre-filtered dataset** (all >$50M tickers) before pagination, and returned `available_sectors` for the multi-select dropdown.
+  - Documented `Asset Reproduction Value per Share (REP / SH)` in `MethodologyView.tsx`.
+  - Added per-ticker in-memory tab cache (`tabCacheRef`) in `CompanyDrawer.tsx` so switching to an uncached ticker immediately hides stale financials/data while syncing, and open tabs stay cached until closed.
+  - Added always-visible horizontal scrollbar (`.scroll-visible` in `frontend/src/index.css` + `min-w-[800px]` table in `CompanyDrawer.tsx`) for wide 10Y/quarterly Financials statements.
+  - Known Issue (Deferred): `MC/FCFF 5Y` displays `—` because `output/company_data.csv` lacks `fcff_5y_avg` (TTM proxy removed to avoid duplicate values); needs 5Y Cash Flow pipeline computation in a future update.
+
+---
+
+### Chunk 17: `Guru_Watcher` Integration & Monetization Launch (Pending)
+
+- [ ] Compute/populate `fcff_5y_avg` in the screener data pipeline (`src/engine/` / `output/company_data.csv`) so `MC/FCFF 5Y` displays true 5-year averages.
 
 - [ ] Copy/link `Guru_Watcher` repository into workspace and build `src/api/routes/international_gurus.py` adapter normalizing Turkey (KAP) & India (BSE/NSE) superinvestor trades into `SuperinvestorsView.tsx` (pre-13F advantage).
 - [ ] Update `docs/MONETIZATION_AND_GROWTH_STRATEGY.md` (consider adding to `.gitignore` before commercial launch) and implement Stripe + AI Filing Essay generator in Stage 3.

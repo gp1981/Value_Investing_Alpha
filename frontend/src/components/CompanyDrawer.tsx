@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   X,
   Award,
@@ -46,6 +46,10 @@ import { FilingContentRenderer } from './FilingContentRenderer';
 interface CompanyDrawerProps {
   ticker: string | null;
   onClose: () => void;
+  openTickers?: string[];
+  onSelectTickerTab?: (ticker: string) => void;
+  onCloseTickerTab?: (ticker: string) => void;
+  onCloseAllTickers?: () => void;
 }
 
 const formatCurrencyCompact = (val?: number | null) => {
@@ -66,7 +70,14 @@ const formatPercent = (val?: number | null) => {
   return `${(val * 100).toFixed(2)}%`;
 };
 
-export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose }) => {
+export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
+  ticker,
+  onClose,
+  openTickers = [],
+  onSelectTickerTab,
+  onCloseTickerTab,
+  onCloseAllTickers,
+}) => {
   // Main view state
   const [data, setData] = useState<CompanyDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -169,6 +180,28 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
   const [isDiffLoading, setIsDiffLoading] = useState(false);
   const [diffError, setDiffError] = useState<string | null>(null);
 
+  // Per-ticker in-memory cache so open tabs stay cached until closed,
+  // while switching to an uncached ticker immediately hides old data during sync.
+  const tabCacheRef = useRef<Record<string, {
+    data?: CompanyDetailResponse | null;
+    statements?: CompanyStatementsResponse | null;
+    insiderData?: InsiderRadarResponse | null;
+    eventsData?: MaterialEventsResponse | null;
+    governanceData?: GovernanceResponse | null;
+    seasonalityData?: SeasonalityResponse | null;
+    nonRecurringData?: NonRecurringResponse | null;
+    filingContent?: FilingContentResponse | null;
+    readerFilings?: SECFilingItem[];
+    selectedAccession?: string;
+    diffAcc1?: string;
+    diffAcc2?: string;
+    diffResult?: FilingDiffResponse | null;
+  }>>({});
+
+  const updateTickerCache = (t: string, patch: Record<string, any>) => {
+    tabCacheRef.current[t] = { ...(tabCacheRef.current[t] || {}), ...patch };
+  };
+
   // Load Overview Data when ticker changes
   useEffect(() => {
     if (!ticker) {
@@ -186,6 +219,30 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
       return;
     }
 
+    const cached = tabCacheRef.current[ticker];
+    // Immediately restore cached state or clear stale state from previous ticker
+    setData(cached?.data ?? null);
+    setStatements(cached?.statements ?? null);
+    setInsiderData(cached?.insiderData ?? null);
+    setEventsData(cached?.eventsData ?? null);
+    setGovernanceData(cached?.governanceData ?? null);
+    setSeasonalityData(cached?.seasonalityData ?? null);
+    setNonRecurringData(cached?.nonRecurringData ?? null);
+    setFilingContent(cached?.filingContent ?? null);
+    setReaderFilings(cached?.readerFilings ?? []);
+    setSelectedAccession(cached?.selectedAccession ?? '');
+    setDiffAcc1(cached?.diffAcc1 ?? '');
+    setDiffAcc2(cached?.diffAcc2 ?? '');
+    setDiffResult(cached?.diffResult ?? null);
+    setFullTextResults(null);
+    setSelectedEventAcc('');
+    setError(null);
+
+    if (cached?.data) {
+      setIsLoading(false);
+      return;
+    }
+
     const fetchDetails = async (refresh = false) => {
       setIsLoading(true);
       setError(null);
@@ -198,17 +255,21 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
         const json: CompanyDetailResponse = await res.json();
         setData(json);
 
-        // Pre-select latest 10-K accession for reader and diff
+        let selAcc = '';
+        let d1 = '';
+        let d2 = '';
         const tenKs = (json.filings || []).filter(f => f.form === '10-K');
         if (tenKs.length > 0) {
-          setSelectedAccession(tenKs[0].accession_number);
-          setDiffAcc1(tenKs[0].accession_number);
-          if (tenKs.length > 1) {
-            setDiffAcc2(tenKs[1].accession_number);
-          }
+          selAcc = tenKs[0].accession_number;
+          d1 = tenKs[0].accession_number;
+          if (tenKs.length > 1) d2 = tenKs[1].accession_number;
         } else if (json.filings && json.filings.length > 0) {
-          setSelectedAccession(json.filings[0].accession_number);
+          selAcc = json.filings[0].accession_number;
         }
+        setSelectedAccession(selAcc);
+        setDiffAcc1(d1);
+        setDiffAcc2(d2);
+        updateTickerCache(ticker, { data: json, selectedAccession: selAcc, diffAcc1: d1, diffAcc2: d2 });
       } catch (err: any) {
         setError(err.message || 'Error fetching company valuation data');
       } finally {
@@ -222,12 +283,14 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
   // Load Multi-Period Financial Statements when entering STATEMENTS tab
   useEffect(() => {
     if (activeMainTab === 'STATEMENTS' && ticker && !statements && !isStatementsLoading) {
+      const targetTicker = ticker;
       const fetchStatements = async () => {
         setIsStatementsLoading(true);
         try {
-          const res = await fetch(`/api/company/${ticker}/statements`);
+          const res = await fetch(`/api/company/${targetTicker}/statements`);
           if (res.ok) {
             const json = await res.json();
+            updateTickerCache(targetTicker, { statements: json });
             setStatements(json);
           }
         } catch {
@@ -280,10 +343,16 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
   // Load Form 4 Insider Radar when entering INSIDERS tab
   useEffect(() => {
     if (activeMainTab === 'INSIDERS' && ticker && !insiderData && !isInsiderLoading) {
+      const targetTicker = ticker;
       setIsInsiderLoading(true);
-      fetch(`/api/company/${ticker}/insider-trades`)
+      fetch(`/api/company/${targetTicker}/insider-trades`)
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => d && setInsiderData(d))
+        .then((d) => {
+          if (d) {
+            updateTickerCache(targetTicker, { insiderData: d });
+            setInsiderData(d);
+          }
+        })
         .catch(() => {})
         .finally(() => setIsInsiderLoading(false));
     }
@@ -292,14 +361,21 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
   // Load 8-K Material Events & DEF 14A Governance when entering EVENTS_GOV tab
   useEffect(() => {
     if (activeMainTab === 'EVENTS_GOV' && ticker && !eventsData && !isEventsGovLoading) {
+      const targetTicker = ticker;
       setIsEventsGovLoading(true);
       Promise.all([
-        fetch(`/api/company/${ticker}/material-events`).then((r) => (r.ok ? r.json() : null)),
-        fetch(`/api/company/${ticker}/governance`).then((r) => (r.ok ? r.json() : null)),
+        fetch(`/api/company/${targetTicker}/material-events`).then((r) => (r.ok ? r.json() : null)),
+        fetch(`/api/company/${targetTicker}/governance`).then((r) => (r.ok ? r.json() : null)),
       ])
         .then(([ev, gov]) => {
-          if (ev) setEventsData(ev);
-          if (gov) setGovernanceData(gov);
+          if (ev) {
+            updateTickerCache(targetTicker, { eventsData: ev });
+            setEventsData(ev);
+          }
+          if (gov) {
+            updateTickerCache(targetTicker, { governanceData: gov });
+            setGovernanceData(gov);
+          }
         })
         .catch(() => {})
         .finally(() => setIsEventsGovLoading(false));
@@ -354,14 +430,21 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
   // Load Seasonality & Non-Recurring CapEx/OpEx when entering SEASONALITY tab
   useEffect(() => {
     if (activeMainTab === 'SEASONALITY' && ticker && !seasonalityData && !isSeasonalityLoading) {
+      const targetTicker = ticker;
       setIsSeasonalityLoading(true);
       Promise.all([
-        fetch(`/api/company/${ticker}/seasonality`).then((r) => (r.ok ? r.json() : null)),
-        fetch(`/api/company/${ticker}/non-recurring`).then((r) => (r.ok ? r.json() : null)),
+        fetch(`/api/company/${targetTicker}/seasonality`).then((r) => (r.ok ? r.json() : null)),
+        fetch(`/api/company/${targetTicker}/non-recurring`).then((r) => (r.ok ? r.json() : null)),
       ])
         .then(([sData, nrData]) => {
-          if (sData) setSeasonalityData(sData);
-          if (nrData) setNonRecurringData(nrData);
+          if (sData) {
+            updateTickerCache(targetTicker, { seasonalityData: sData });
+            setSeasonalityData(sData);
+          }
+          if (nrData) {
+            updateTickerCache(targetTicker, { nonRecurringData: nrData });
+            setNonRecurringData(nrData);
+          }
         })
         .catch(() => {})
         .finally(() => setIsSeasonalityLoading(false));
@@ -443,6 +526,52 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
         className="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-terminal-cyan/40 transition-colors z-50"
         title="Drag to resize panel"
       />
+      {/* 0. Multi-Tab Ticker Bar */}
+      {openTickers.length > 0 && (
+        <div className="flex items-center justify-between bg-terminal-bg border-b border-terminal-border px-2 py-1 gap-2">
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            {openTickers.map((t) => {
+              const isActive = t === ticker;
+              return (
+                <div
+                  key={t}
+                  onClick={() => onSelectTickerTab?.(t)}
+                  className={`flex items-center gap-1.5 px-2 py-0.5 rounded-t text-[10.5px] font-mono cursor-pointer border transition-colors shrink-0 ${
+                    isActive
+                      ? 'bg-terminal-card text-terminal-green border-terminal-border border-b-terminal-card font-bold'
+                      : 'bg-terminal-panel/60 text-terminal-muted border-transparent hover:text-terminal-text hover:bg-terminal-panel'
+                  }`}
+                >
+                  <span>{t}</span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      delete tabCacheRef.current[t];
+                      onCloseTickerTab ? onCloseTickerTab(t) : onClose();
+                    }}
+                    className="text-terminal-muted hover:text-terminal-red transition-colors"
+                    title={`Close ${t}`}
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          {openTickers.length > 1 && onCloseAllTickers && (
+            <button
+              onClick={() => {
+                tabCacheRef.current = {};
+                onCloseAllTickers();
+              }}
+              className="px-2 py-0.5 rounded border border-terminal-border text-[9.5px] text-terminal-muted hover:text-terminal-red hover:border-terminal-red/50 shrink-0 transition-colors"
+              title="Close all open ticker tabs"
+            >
+              CLOSE ALL ({openTickers.length})
+            </button>
+          )}
+        </div>
+      )}
       {/* 1. Master Title Header */}
       <div className="border-b border-terminal-border p-2.5 flex items-center justify-between bg-terminal-card">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -1037,41 +1166,84 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
                 ))}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() => setStatementViewMode(statementViewMode === 'ANNUAL' ? 'QUARTERLY' : 'ANNUAL')}
-                  className={`px-2 py-1 rounded border text-[10px] font-bold transition-colors ${
-                    statementViewMode === 'QUARTERLY'
-                      ? 'bg-amber-950 text-amber-300 border-amber-600/60'
-                      : 'border-terminal-border text-terminal-muted hover:text-terminal-text hover:bg-terminal-bg'
-                  }`}
-                  title="Switch between 10Y Annual (10-K) and Quarterly (10-Q) expansion"
-                >
-                  VIEW: {statementViewMode === 'ANNUAL' ? 'ANNUAL (10Y)' : 'QUARTERLY (Q1-Q4)'}
-                </button>
-                <button
-                  onClick={() => setPerShareMode(!perShareMode)}
-                  className={`px-2 py-1 rounded border text-[10px] font-bold transition-colors ${
-                    perShareMode
-                      ? 'bg-emerald-950 text-emerald-300 border-emerald-600/60'
-                      : 'border-terminal-border text-terminal-muted hover:text-terminal-text hover:bg-terminal-bg'
-                  }`}
-                  title="Divide line items by floating / period-end diluted shares"
-                >
-                  UNIT: {perShareMode ? '$/SHARE' : 'TOTAL ($)'}
-                </button>
-                <button
-                  onClick={() => setShowFullNumbers(!showFullNumbers)}
-                  className="px-2 py-1 rounded border border-terminal-border text-[10px] text-terminal-muted hover:text-terminal-text hover:bg-terminal-bg"
-                >
-                  FORMAT: {showFullNumbers ? 'EXACT ($)' : 'COMPACT ($B/M)'}
-                </button>
+                {/* View Options */}
+                <div className="flex items-center rounded border border-terminal-border overflow-hidden text-[10px]" title="Choose Annual (10-K) or Quarterly (10-Q) statements">
+                  <button
+                    onClick={() => setStatementViewMode('ANNUAL')}
+                    className={`px-2 py-1 font-bold transition-colors ${
+                      statementViewMode === 'ANNUAL'
+                        ? 'bg-terminal-cyan text-terminal-bg'
+                        : 'bg-terminal-bg text-terminal-muted hover:text-terminal-text'
+                    }`}
+                  >
+                    ANNUAL (10Y)
+                  </button>
+                  <button
+                    onClick={() => setStatementViewMode('QUARTERLY')}
+                    className={`px-2 py-1 font-bold border-l border-terminal-border transition-colors ${
+                      statementViewMode === 'QUARTERLY'
+                        ? 'bg-amber-500 text-terminal-bg'
+                        : 'bg-terminal-bg text-terminal-muted hover:text-terminal-text'
+                    }`}
+                  >
+                    QUARTERLY (Q1-Q4)
+                  </button>
+                </div>
+
+                {/* Unit Options */}
+                <div className="flex items-center rounded border border-terminal-border overflow-hidden text-[10px]" title="Choose Total Dollars or Per-Share ($/Share)">
+                  <button
+                    onClick={() => setPerShareMode(false)}
+                    className={`px-2 py-1 font-bold transition-colors ${
+                      !perShareMode
+                        ? 'bg-terminal-cyan text-terminal-bg'
+                        : 'bg-terminal-bg text-terminal-muted hover:text-terminal-text'
+                    }`}
+                  >
+                    TOTAL ($)
+                  </button>
+                  <button
+                    onClick={() => setPerShareMode(true)}
+                    className={`px-2 py-1 font-bold border-l border-terminal-border transition-colors ${
+                      perShareMode
+                        ? 'bg-emerald-500 text-terminal-bg'
+                        : 'bg-terminal-bg text-terminal-muted hover:text-terminal-text'
+                    }`}
+                  >
+                    $/SHARE
+                  </button>
+                </div>
+
+                {/* Format Options */}
+                <div className="flex items-center rounded border border-terminal-border overflow-hidden text-[10px]" title="Choose Compact ($B/M) or Exact ($) number formatting">
+                  <button
+                    onClick={() => setShowFullNumbers(false)}
+                    className={`px-2 py-1 font-bold transition-colors ${
+                      !showFullNumbers
+                        ? 'bg-terminal-cyan text-terminal-bg'
+                        : 'bg-terminal-bg text-terminal-muted hover:text-terminal-text'
+                    }`}
+                  >
+                    COMPACT ($B/M)
+                  </button>
+                  <button
+                    onClick={() => setShowFullNumbers(true)}
+                    className={`px-2 py-1 font-bold border-l border-terminal-border transition-colors ${
+                      showFullNumbers
+                        ? 'bg-terminal-cyan text-terminal-bg'
+                        : 'bg-terminal-bg text-terminal-muted hover:text-terminal-text'
+                    }`}
+                  >
+                    EXACT ($)
+                  </button>
+                </div>
               </div>
             </div>
 
-            {isStatementsLoading ? (
+            {isLoading || isStatementsLoading ? (
               <div className="flex flex-col items-center justify-center py-24 text-terminal-muted space-y-2">
                 <div className="animate-spin w-6 h-6 border-2 border-terminal-cyan border-t-transparent rounded-full" />
-                <span>EXTRACTING MULTI-YEAR EDGAR XBRL STATEMENTS...</span>
+                <span>EXTRACTING MULTI-YEAR EDGAR XBRL STATEMENTS FOR {ticker}...</span>
               </div>
             ) : !currentStatementReport || currentStatementReport.rows.length === 0 ? (
               <div className="p-8 text-center text-terminal-muted border border-terminal-border rounded bg-terminal-card">
@@ -1079,13 +1251,15 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
               </div>
             ) : (
               <div className="border border-terminal-border rounded bg-terminal-card overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-[11px] tabular-numbers border-collapse">
+                <div className="scroll-visible">
+                  <table className="min-w-[800px] w-full text-[11px] tabular-numbers border-collapse">
                     <thead>
                       <tr className="bg-terminal-bg border-b border-terminal-border text-terminal-muted">
-                        <th className="py-1.5 px-3 text-left font-bold w-[45%]">LINE ITEM (US-GAAP)</th>
+                        <th className="sticky left-0 z-20 bg-terminal-bg py-1.5 px-3 text-left font-bold w-[250px] min-w-[220px] max-w-[250px] border-r border-terminal-border">
+                          LINE ITEM (US-GAAP)
+                        </th>
                         {currentStatementReport.periods.map((period) => (
-                          <th key={period} className="py-1.5 px-3 text-right font-bold">
+                          <th key={period} className="py-1.5 px-3 text-right font-bold whitespace-nowrap">
                             {period}
                           </th>
                         ))}
@@ -1096,6 +1270,17 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
                         const indentPx = Math.min(row.depth * 14, 48);
                         const isHeader = row.is_abstract;
                         const isTotal = row.is_total;
+                        const cLow = (row.concept || '').toLowerCase();
+                        const lLow = (row.label || '').toLowerCase();
+                        const isAlreadyPerShare =
+                          cLow.includes('pershare') ||
+                          cLow.includes('earningspershare') ||
+                          lLow.includes('per share') ||
+                          lLow.includes('eps');
+                        const isShareCount =
+                          (cLow.includes('shares') || lLow.includes('shares')) &&
+                          !cLow.includes('sharebased') &&
+                          !lLow.includes('share-based');
 
                         return (
                           <tr
@@ -1108,22 +1293,44 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
                                 : 'text-terminal-text'
                             }`}
                           >
-                            <td className="py-1 px-3 text-left truncate" style={{ paddingLeft: `${12 + indentPx}px` }}>
-                              <span className={isTotal ? 'text-terminal-green font-bold' : ''}>
-                                {row.label}
-                              </span>
+                            <td
+                              className={`sticky left-0 z-10 py-1 px-3 text-left truncate max-w-[250px] border-r border-terminal-border ${
+                                isHeader
+                                  ? 'bg-terminal-panel text-terminal-cyan'
+                                  : isTotal
+                                  ? 'bg-terminal-bg text-terminal-green font-bold'
+                                  : 'bg-terminal-card'
+                              }`}
+                              style={{ paddingLeft: `${12 + indentPx}px` }}
+                              title={row.label}
+                            >
+                              {row.label}
                             </td>
                             {currentStatementReport.periods.map((period, pIdx) => {
                               const rawVal = row.values[period];
                               let val = rawVal;
-                              if (perShareMode && rawVal != null && !isHeader) {
-                                const periodShares =
-                                  (pIdx === 0 && statements?.latest_floating_shares) ||
-                                  statements?.shares_by_period?.[period] ||
-                                  statements?.latest_floating_shares ||
-                                  data?.shares_outstanding ||
-                                  null;
-                                val = periodShares && periodShares > 0 ? rawVal / periodShares : null;
+                              let displayStr = '—';
+                              if (!isHeader && rawVal != null) {
+                                if (perShareMode) {
+                                  if (isAlreadyPerShare) {
+                                    displayStr = rawVal < 0 ? `-$${Math.abs(rawVal).toFixed(2)}` : `$${rawVal.toFixed(2)}`;
+                                  } else if (isShareCount) {
+                                    displayStr = formatCurrencyCompact(rawVal).replace('$', '') + ' sh';
+                                  } else {
+                                    const periodShares =
+                                      (pIdx === 0 && statements?.latest_floating_shares) ||
+                                      statements?.shares_by_period?.[period] ||
+                                      statements?.latest_floating_shares ||
+                                      data?.shares_outstanding ||
+                                      null;
+                                    val = periodShares && periodShares > 0 ? rawVal / periodShares : null;
+                                    if (val != null) {
+                                      displayStr = val < 0 ? `-$${Math.abs(val).toFixed(2)}` : `$${val.toFixed(2)}`;
+                                    }
+                                  }
+                                } else {
+                                  displayStr = showFullNumbers ? formatCurrencyFull(val) : formatCurrencyCompact(val);
+                                }
                               }
                               return (
                                 <td
@@ -1132,15 +1339,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
                                     isTotal ? 'font-bold text-terminal-text' : 'text-terminal-muted'
                                   }`}
                                 >
-                                  {isHeader
-                                    ? ''
-                                    : perShareMode
-                                    ? val != null
-                                      ? `$${val.toFixed(2)}`
-                                      : '—'
-                                    : showFullNumbers
-                                    ? formatCurrencyFull(val)
-                                    : formatCurrencyCompact(val)}
+                                  {isHeader ? '' : displayStr}
                                 </td>
                               );
                             })}
@@ -1746,52 +1945,86 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({ ticker, onClose })
                       if (eventsItemFilter === 'ALL') return true;
                       return ev.items.some((it) => it.includes(eventsItemFilter));
                     });
-                    const activeEv = filteredEv.find((e) => e.accession_number === selectedEventAcc) || filteredEv[0];
+                    const activeEv =
+                      filteredEv.find((e, idx) => (e.accession_number || `${e.filing_date}-${idx}`) === selectedEventAcc) ||
+                      filteredEv[0];
+                    const activeKey = activeEv
+                      ? activeEv.accession_number || `${activeEv.filing_date}-${filteredEv.indexOf(activeEv)}`
+                      : '';
                     if (filteredEv.length === 0) {
                       return <div className="text-terminal-muted text-[11px] py-2">No Form 8-K filings match filter.</div>;
                     }
                     return (
-                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-                        <div className="lg:col-span-1 max-h-64 overflow-y-auto border border-terminal-border rounded bg-terminal-bg divide-y divide-terminal-border/30">
-                          {filteredEv.map((ev) => {
-                            const isSel = activeEv?.accession_number === ev.accession_number;
-                            return (
-                              <button
-                                key={ev.accession_number}
-                                onClick={() => setSelectedEventAcc(ev.accession_number)}
-                                className={`w-full text-left p-2 transition-colors ${
-                                  isSel ? 'bg-terminal-card border-l-2 border-rose-400' : 'hover:bg-terminal-card/50'
-                                }`}
-                              >
-                                <div className="text-[10.5px] font-bold text-terminal-cyan">{ev.filing_date}</div>
-                                <div className="flex flex-wrap gap-1 mt-1">
-                                  {ev.items.slice(0, 3).map((it, i) => (
-                                    <span key={i} className="px-1 py-0.2 rounded bg-rose-950/60 text-rose-300 text-[9.5px] truncate max-w-full">
-                                      {it}
-                                    </span>
-                                  ))}
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                          <div className="lg:col-span-1 max-h-64 overflow-y-auto border border-terminal-border rounded bg-terminal-bg divide-y divide-terminal-border/30">
+                            {filteredEv.map((ev, idx) => {
+                              const evKey = ev.accession_number || `${ev.filing_date}-${idx}`;
+                              const isSel = activeKey === evKey;
+                              return (
+                                <button
+                                  key={evKey}
+                                  onClick={() => setSelectedEventAcc(evKey)}
+                                  className={`w-full text-left p-2 transition-colors ${
+                                    isSel ? 'bg-terminal-card border-l-2 border-rose-400' : 'hover:bg-terminal-card/50'
+                                  }`}
+                                >
+                                  <div className="text-[10.5px] font-bold text-terminal-cyan">{ev.filing_date}</div>
+                                  <div className="flex flex-wrap gap-1 mt-1">
+                                    {ev.items.slice(0, 3).map((it, i) => (
+                                      <span key={i} className="px-1 py-0.2 rounded bg-rose-950/60 text-rose-300 text-[9.5px] truncate max-w-full">
+                                        {it}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="lg:col-span-2 border border-terminal-border rounded bg-terminal-bg p-3 space-y-2 max-h-64 overflow-y-auto">
+                            {activeEv && (
+                              <>
+                                <div className="flex items-center justify-between border-b border-terminal-border/40 pb-1.5 text-[10.5px]">
+                                  <span className="font-bold text-terminal-text">
+                                    {activeEv.filing_date} // {activeEv.accession_number}
+                                  </span>
+                                  {activeEv.sec_url && (
+                                    <a href={activeEv.sec_url} target="_blank" rel="noopener noreferrer" className="text-terminal-cyan hover:underline flex items-center gap-1">
+                                      <span>SEC 8-K</span> <ExternalLink className="w-2.5 h-2.5" />
+                                    </a>
+                                  )}
                                 </div>
-                              </button>
-                            );
-                          })}
+                                <FilingContentRenderer content={activeEv.summary || 'No summary text extracted; open SEC 8-K link above.'} />
+                              </>
+                            )}
+                          </div>
                         </div>
-                        <div className="lg:col-span-2 border border-terminal-border rounded bg-terminal-bg p-3 space-y-2 max-h-64 overflow-y-auto">
-                          {activeEv && (
-                            <>
-                              <div className="flex items-center justify-between border-b border-terminal-border/40 pb-1.5 text-[10.5px]">
-                                <span className="font-bold text-terminal-text">
-                                  {activeEv.filing_date} // {activeEv.accession_number}
-                                </span>
-                                {activeEv.sec_url && (
-                                  <a href={activeEv.sec_url} target="_blank" rel="noopener noreferrer" className="text-terminal-cyan hover:underline flex items-center gap-1">
-                                    <span>SEC 8-K</span> <ExternalLink className="w-2.5 h-2.5" />
-                                  </a>
-                                )}
-                              </div>
-                              <FilingContentRenderer content={activeEv.summary || 'No summary text extracted; open SEC 8-K link above.'} />
-                            </>
-                          )}
-                        </div>
+
+                        {/* 8-K Attachments Table (matching SEC Filing Reader) */}
+                        {activeEv?.attachments && activeEv.attachments.length > 0 && (
+                          <div className="border border-terminal-border rounded bg-terminal-bg p-2">
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-terminal-muted mb-1.5">
+                              <Paperclip className="w-3 h-3 text-rose-400" />
+                              <span>ATTACHMENTS ({activeEv.attachments.length})</span>
+                            </div>
+                            <div className="max-h-36 overflow-y-auto divide-y divide-terminal-border/30">
+                              {activeEv.attachments.map((att, idx) => (
+                                <a
+                                  key={idx}
+                                  href={att.url || activeEv.sec_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center justify-between py-1 px-1.5 hover:bg-terminal-card/60 text-[10px] text-terminal-cyan hover:underline"
+                                >
+                                  <span className="truncate max-w-[70%]">{att.title || att.document}</span>
+                                  <span className="text-terminal-muted font-mono text-[9.5px] shrink-0">
+                                    {att.document_type ? `${att.document_type} · ` : ''}{att.document}
+                                  </span>
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })()}

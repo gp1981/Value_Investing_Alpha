@@ -236,3 +236,88 @@
    - Added Form 4 Insider Radar (`/insider-trades`) with 30-day Cluster Buying detection, Form 8-K Material Events (`/material-events`), DEF 14A Governance (`/governance`), and Full-Text Filing Search (`/search-filing`).
 4. **Docs & Testing (Chunk 11)**:
    - Updated `README.md` with full macOS & Windows setup instructions, `docs/PLAN.md`, and `tests/test_api.py`.
+
+
+---
+
+## Session 09 - Chunks 12–15: Live SEC Fallback, FCFF Payback, 10Y Statements, Seasonality & Formulas (Backfilled)
+- **Date**: 2026-11-27
+- **Goal**: Enable live SEC EDGAR fallback when external SSD is unplugged, add FCFF Payback & TRS/ROIC matrix, expand statements to 10Y annual/quarterly with `$/Share` mode, add Non-Recurring CapEx/OpEx & Seasonality analysis, and build the in-app `METHODOLOGY & FORMULAS` tab.
+
+### Actions Completed
+1. **Live SEC Fallback & Telemetry (Chunk 12)**:
+   - Updated `SECProvider.is_storage_populated()` in `src/data/sec_provider.py` to verify actual `CIK*.json` presence, enabling live SEC HTTP fetching when `/Volumes/T3` is unmounted.
+   - Added `LOCAL STORAGE` / `LIVE SEC EDGAR` / `MEMORY CACHE` badge and `RE-SYNC SEC` button in `CompanyDrawer.tsx`.
+2. **FCFF Payback, TRS & Multi-Horizon ROIC (Chunk 13)**:
+   - Added `MC/FCFF` (TTM & 5Y Avg) columns in `src/api/routes/screener.py` and `ScreenerTable.tsx`.
+   - Added `Multi-Horizon Performance & Capital Efficiency` matrix (`TTM`, `3Y`, `5Y`, `10Y`) in `CompanyDrawer.tsx` (`TRS %`, `ROIC %`, `Revenue CAGR %`).
+3. **10Y Quarterly/Annual Statements & Per-Share Mode (Chunk 14)**:
+   - Upgraded `GET /api/company/{ticker}/statements` in `src/api/routes/company.py` to return up to 10 years of annual and quarterly BS/IS/CF statements.
+4. **Non-Recurring CapEx/OpEx, Seasonality & Formulas Page (Chunk 15)**:
+   - Added `/api/company/{ticker}/non-recurring` and `/api/company/{ticker}/seasonality` endpoints and `SEASONALITY & CAPEX` drawer tab.
+   - Created `MethodologyView.tsx` (`METHODOLOGY & FORMULAS` top-level tab).
+
+### Current State
+- Committed as `5c008d8` on `main`.
+
+---
+
+## Session 10 - Chunk 16: Screener Multi-Page, Per-Col Filter/Sort, Multi-Tab Drawer, Financials/Seasonality/8-K Fixes & `edgartools` 6.4.0
+- **Date**: 2026-11-28
+- **Goal**: Review and complete Opus's uncommitted changes, resolve all 11 reported UI/backend bugs, implement multi-tab ticker drawer and `edgartools` 6.4.0 audit, and enforce strict session logging in `GEMINI.md`.
+
+### Actions Completed
+1. **Multi-Page Screener & Backend Sorting/CSV Mapping (Fixes 1, 4, 5)**:
+   - `src/api/routes/screener.py`: Added `offset` + `total_count` pagination, `mc_to_fcff_5y_avg` TTM fallback, `_normalize_csv_row` mapping `ROC (%)` and `EY (%)` (always dividing by `100.0` so `ROC` is never 0 or mis-scaled), and server-side sorting for string, numeric, and computed columns.
+2. **Per-Column Self-Sorting, Self-Filtering & Column Resizing (Fixes 2, 3)**:
+   - `frontend/src/components/Toolbar.tsx`: Removed redundant `SORT BY` dropdown.
+   - `frontend/src/components/ScreenerTable.tsx`: Added pagination (`50/100/250/500/1000`), server-side column header sorting, content-aware per-column filters (multi-select checkbox popovers for `SECTOR` & `SOLV`, numeric operator/range filters `>10, <5, 10..50` for numeric/percent columns, comma-separated OR matching for text columns), `CLEAR` button, drag-resize handles, and content-aware `AUTOFIT`.
+3. **Methodology Documentation (Fix 6)**:
+   - `frontend/src/components/MethodologyView.tsx` & `docs/METHODOLOGY.md`: Documented `EPV Margin of Safety (EPV MOS)` and `Solvency Traffic Light (SOLV)` (`GREEN`, `YELLOW`, `RED` exact criteria).
+4. **Financials `$/Share`, Option Toggles & Frozen Column (Fixes 7, 8, 9)**:
+   - `src/api/routes/company.py`: Guarded `shares_by_period` against XBRL unit scaling mismatches.
+   - `frontend/src/components/CompanyDrawer.tsx`: Prevented double-dividing EPS/per-share/share-count rows in `$/SHARE` mode; replaced single-label buttons with segmented option toggles (`[ANNUAL (10Y) | QUARTERLY (Q1-Q4)]`, `[TOTAL ($) | $/SHARE]`, `[COMPACT ($B/M) | EXACT ($)]`); froze `LINE ITEM (US-GAAP)` column (`sticky left-0`) with `truncate` and hover tooltip.
+5. **Seasonality & 8-K/Proxy Fixes (Fixes 10, 11)**:
+   - `src/api/routes/company.py`: Fixed `get_seasonality_analysis()` skipping `is_abstract` rows and only breaking when Revenue/Inventory data is actually populated; added `attachments` extraction to `get_material_events()`.
+   - `src/api/schemas/company.py` & `frontend/src/types.ts`: Added `attachments` to `MaterialEventItem`.
+   - `frontend/src/components/CompanyDrawer.tsx`: Fixed 8-K selection key fallback and added `ATTACHMENTS` table below the 8-K reader.
+6. **Multi-Tab Ticker Drawer & `edgartools` 6.4.0 Audit (Enhancements 1, 2)**:
+   - `frontend/src/App.tsx` & `CompanyDrawer.tsx`: Integrated persistent multi-tab ticker bar (`openTickers`, `activeTicker`, close tab, `CLOSE ALL`) inside `CompanyDrawer` across both Screener and Superinvestors views.
+   - Verified `edgartools==6.4.0` (`lxml` parser, `httpx2`, improved cash flow zero-vs-blank handling).
+7. **Governance & Logging (`GEMINI.md`, `PLAN.md`, `SESSION_LOG.md`)**:
+   - Updated `GEMINI.md` to make reading `docs/LOGS/SESSION_LOG.md` first at startup and updating `SESSION_LOG.md` + `PLAN.md` at session end mandatory.
+
+### Files Touched
+- `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/App.tsx`, `frontend/src/types.ts`, `frontend/src/components/ScreenerTable.tsx`, `frontend/src/components/Toolbar.tsx`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/MethodologyView.tsx`
+- `GEMINI.md`, `docs/PLAN.md`, `docs/METHODOLOGY.md`, `docs/LOGS/SESSION_LOG.md`
+
+---
+
+## Session 10 (Part 2) - Full-Dataset Filtering, Sector Mapping, `MC/FCFF 5Y`, `REP/SH`, Tab Cache & Financials Scrollbar
+- **Date**: 2026-11-28
+- **Goal**: Resolve 5 follow-up fixes (distinct `MC/FCFF 5Y`, `REP / SH` formula docs, SEC SIC sector mapping, full-dataset backend filtering/sorting, and per-ticker tab cache in `CompanyDrawer`), add a visible horizontal scrollbar to Financials for wide quarterly tables, document `MC/FCFF 5Y` as a known data-pipeline issue, enforce main + detailed commit messages in `GEMINI.md`, and commit Chunk 16.
+
+### Actions Completed
+1. **`MC/FCFF 5Y` Honesty Fix**: Removed `raw_fcff_5y = fcff_ttm` proxy in `src/api/routes/screener.py` so `MC/FCFF 5Y` no longer duplicates `MC/FCFF` when 5Y FCFF is unavailable in CSV.
+2. **`REP / SH` Documentation**: Added `Asset Reproduction Value per Share (REP / SH)` formula and explanation to `frontend/src/components/MethodologyView.tsx`.
+3. **Sector Filter Fix**: Added `SECTOR_KEYWORDS` in `src/api/routes/screener.py` mapping UI sector chips (`Technology`, `Healthcare`, `Consumer`, `Industrial`, `Semiconductors`, `Energy`) to SEC SIC industry descriptions in `output/company_data.csv`.
+4. **Full-Dataset Filtering & Sorting**: Added `search` and `col_filters` (JSON) query params to `/api/screener/results` and `/api/screener/export/*` (`src/api/routes/screener.py`, `schemas/screener.py`, `App.tsx`, `ScreenerTable.tsx`, `types.ts`) plus `available_sectors` so filtering and sorting always run on the entire pre-filtered dataset before pagination.
+5. **Per-Ticker Tab Cache & Clean Sync State**: Added `tabCacheRef` in `CompanyDrawer.tsx` so switching to a new uncached ticker immediately clears stale statements/data while syncing, and open tabs remain cached until closed.
+6. **Financials Horizontal Scrollbar Fix**: Added `.scroll-visible` utility in `frontend/src/index.css` (forcing an always-visible 8px horizontal scrollbar on macOS) and applied `scroll-visible` + `min-w-[800px]` to the Financials statements table in `frontend/src/components/CompanyDrawer.tsx` for wide 10Y/quarterly views.
+7. **Commit Message Rule & Cleanup**: Updated `GEMINI.md` to require Git commits with both a concise main subject line and a detailed body. Cleaned up temporary `frontend/src/Value_Investing_Alpha.code-workspace` and `docs/LOGS/SESSIONS_20261128.md`.
+
+### Known Issues (Documented, Not Fixed)
+- **`MC/FCFF 5Y` shows `—` / `None` for all tickers**: `output/company_data.csv` has no `fcff_5y_avg` column. The previous TTM fallback (`fcff_5y_avg = fcff_ttm`) was intentionally removed because it duplicated `MC/FCFF TTM`. Future fix needs: compute 5Y average FCFF from 5 years of historical Cash Flow statements via `edgartools` during the screener engine run, or add a `fcff_5y_avg` column to `output/company_data.csv`.
+
+### Files Touched
+- `src/api/routes/screener.py`, `src/api/schemas/screener.py`, `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/App.tsx`, `frontend/src/types.ts`, `frontend/src/index.css`, `frontend/src/components/ScreenerTable.tsx`, `frontend/src/components/Toolbar.tsx`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/MethodologyView.tsx`
+- `GEMINI.md`, `docs/PLAN.md`, `docs/METHODOLOGY.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Verification & Build Results
+- `cd frontend && npm run build`: **Passed** (`dist/assets/index-BgTGZaHc.js` 280.84 kB, CSS 27.16 kB in 1.23s).
+- `.venv/bin/pytest tests/`: **31 passed, 6 skipped, 0 failed** (19 API tests, 4 edgar upgrade tests, 2 filter tests, 6 working capital tests; 6 external-network/integration tests skipped).
+
+### Immediate Next Step
+- Test live UI against `uvicorn src.api.main:app --port 8000`, calculate/populate `fcff_5y_avg` in the screener data pipeline so `MC/FCFF 5Y` renders real 5-year averages, and proceed to **Chunk 17 (`Guru_Watcher` integration & Monetization Launch)**.

@@ -19,18 +19,18 @@
 
 ## Core Workflows & Antigravity Agent Protocol
 
-### Session Startup Protocol
-1. Check `docs/PLAN.md` to identify the current milestone chunk and active task.
-2. Check `docs/LOGS/SESSION_LOG.md` for the context and handoff notes from the previous session.
-3. Verify environment prerequisites before running tests or dev servers.
+### Session Startup Protocol (MANDATORY)
+1. **Read `docs/LOGS/SESSION_LOG.md` FIRST** (latest session entries) to pick up exact context, files touched, and the immediate next step left by the previous session.
+2. **Check `docs/PLAN.md`** to identify the current milestone chunk, active task, and remaining checklist items.
+3. **Verify environment prerequisites** (`.venv`, `output/company_data.csv`, `.env`) before running tests or dev servers.
 
-### Session Handoff & Conclusion Protocol
-When a chunk is completed or the session is concluding:
-1. Update `docs/PLAN.md` with completed items and current status.
-2. Record a structured entry in `docs/LOGS/SESSION_LOG.md` (what was done, files touched, current state, next immediate step for the next agent).
+### Session Handoff & Conclusion Protocol (MANDATORY)
+**NEVER end a session without updating the logs.** Before concluding any session (or proactively before running out of quota):
+1. Update `docs/PLAN.md` with completed items, any newly discovered fixes/enhancements, and current status.
+2. Record a structured entry in `docs/LOGS/SESSION_LOG.md` (date, goal, what was done, exact files touched, test/build results, current state, and the next immediate step for the next agent).
 3. If new rules, dependencies, or architectural decisions were introduced, update `GEMINI.md`.
-4. Run tests (`pytest`) to ensure no regressions.
-5. Provide a clear commit message for Git.
+4. Run tests (`pytest`) and frontend build (`cd frontend && npm run build`) to ensure no regressions.
+5. Provide a clear Git commit message with **both a concise main subject line AND a detailed multi-line body** summarizing all fixes, enhancements, files touched, and verification results.
 
 ### Development Standards
 - **Data Integrity**: Prioritize SEC XBRL filings (`edgartools`) over commercial APIs. Use `yfinance` primarily for real-time market cap, price, and beta.
