@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Value Investing Alpha — SEC XBRL Fundamental Terminal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #090b0e;
+      --panel: #10141a;
+      --card: #141922;
+      --border: #232936;
+      --text: #e2e8f0;
+      --muted: #8b949e;
+      --green: #00e676;
+      --cyan: #22d3ee;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --purple: #c084fc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    code, .mono { font-family: 'JetBrains Mono', monospace; }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Top Nav */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(16, 20, 26, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1.25rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.6rem; font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 0.95rem; letter-spacing: 0.04em; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .nav-links { display: flex; align-items: center; gap: 0.75rem; font-size: 0.8rem; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.45rem 0.85rem; border-radius: 4px; font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem; font-weight: 700; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); cursor: pointer; transition: 0.15s;
+    }
+    .btn:hover { border-color: var(--cyan); color: #fff; text-decoration: none; }
+    .btn-primary { background: rgba(0, 230, 118, 0.14); border-color: rgba(0, 230, 118, 0.5); color: var(--green); }
+    .btn-primary:hover { background: rgba(0, 230, 118, 0.24); }
+
+    /* Container */
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+    /* Hero */
+    .hero { padding: 1.5rem 0 2.5rem; border-bottom: 1px solid var(--border); }
+    .eyebrow {
+      display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
+      color: var(--cyan); background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.3);
+      padding: 0.2rem 0.6rem; border-radius: 4px; margin-bottom: 0.9rem;
+    }
+    h1 { font-size: clamp(1.75rem, 4vw, 2.75rem); font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 0.9rem; }
+    h1 span { color: var(--green); }
+    .lead { color: var(--muted); font-size: clamp(0.95rem, 2vw, 1.1rem); max-width: 760px; margin-bottom: 1.4rem; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+    /* Feature Pills */
+    .pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem; margin: 2rem 0; }
+    .pillar {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 1rem;
+    }
+    .pillar-title { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.35rem; }
+    .pillar p { font-size: 0.82rem; color: var(--muted); }
+
+    /* Section Header */
+    .sec-head { margin: 2.5rem 0 1rem; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+    .sec-head h2 { font-family: 'JetBrains Mono', monospace; font-size: 1.05rem; color: #fff; }
+    .sec-head span { font-size: 0.78rem; color: var(--muted); }
+
+    /* Extract Cards (Zoomable Mock Screenshots) */
+    .extract-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 1.25rem; }
+    .extract-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+      overflow: hidden; display: flex; flex-direction: column; transition: border-color 0.15s, transform 0.15s;
+      cursor: zoom-in;
+    }
+    .extract-card:hover { border-color: var(--cyan); transform: translateY(-2px); }
+    .extract-head {
+      background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 0.6rem 0.9rem; display: flex; align-items: center; justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
+    }
+    .zoom-hint { color: var(--cyan); font-size: 0.68rem; border: 1px solid rgba(34, 211, 238, 0.35); padding: 0.1rem 0.45rem; border-radius: 3px; }
+    .extract-body { padding: 0.85rem; overflow-x: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; }
+    .extract-caption { padding: 0.75rem 0.9rem; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--muted); background: rgba(9, 11, 14, 0.5); }
+
+    /* Mini Terminal Tables inside Extracts */
+    table.t-table { width: 100%; border-collapse: collapse; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    table.t-table th { text-align: left; color: var(--muted); font-size: 0.65rem; padding: 0.3rem 0.45rem; border-bottom: 1px solid var(--border); }
+    table.t-table td { padding: 0.32rem 0.45rem; border-bottom: 1px solid rgba(35, 41, 54, 0.55); }
+    .r { text-align: right !important; }
+    .c { text-align: center !important; }
+    .g { color: var(--green); font-weight: 700; }
+    .cy { color: var(--cyan); font-weight: 700; }
+    .am { color: var(--amber); font-weight: 700; }
+    .rd { color: var(--rose); font-weight: 700; }
+    .pu { color: var(--purple); font-weight: 700; }
+    .badge { display: inline-block; padding: 0.08rem 0.35rem; border-radius: 3px; font-size: 0.62rem; font-weight: 700; }
+    .b-g { background: rgba(0, 230, 118, 0.12); color: var(--green); border: 1px solid rgba(0, 230, 118, 0.35); }
+    .b-y { background: rgba(251, 191, 36, 0.12); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+    .b-r { background: rgba(251, 113, 133, 0.12); color: var(--rose); border: 1px solid rgba(251, 113, 133, 0.35); }
+
+    /* Zoom Lightbox Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 100; background: rgba(5, 7, 10, 0.88);
+      backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 1rem;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--panel); border: 1px solid var(--cyan); border-radius: 8px;
+      width: 100%; max-width: 920px; max-height: 90vh; overflow: auto;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    }
+    .modal-bar {
+      position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1rem; display: flex; align-items: center; justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+    }
+    .modal-content { padding: 1.25rem; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; overflow-x: auto; }
+    .modal-content table.t-table { font-size: 0.8rem; }
+    .modal-content table.t-table th { font-size: 0.72rem; padding: 0.45rem 0.6rem; }
+    .modal-content table.t-table td { padding: 0.45rem 0.6rem; }
+
+    footer {
+      margin-top: 3.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+      font-size: 0.78rem; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <span>VALUE INVESTING ALPHA</span>
+    </div>
+    <nav class="nav-links">
+      <a class="btn" href="https://github.com/gp1981/Value_Investing_Alpha" target="_blank" rel="noopener">GITHUB REPO</a>
+      <a class="btn btn-primary" href="#extracts">LIVE EXTRACTS</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <!-- Hero -->
+    <section class="hero">
+      <span class="eyebrow">SEC EDGAR XBRL + YFINANCE // BLOOMBERG-STYLE TERMINAL</span>
+      <h1>Institutional Value Investing.<br /><span>Auditable to Every SEC Filing.</span></h1>
+      <p class="lead">
+        An open-source, data-dense fundamental research terminal combining primary SEC XBRL filings (<code>edgartools</code>)
+        and live market data with Joel Greenblatt's Magic Formula, Bruce Greenwald's Earning Power Value &amp; Reproduction Cost,
+        Derived FCFF Payback, 10-Year Statements, Redline 10-K/10-Q Diff, and 13F Superinvestor tracking.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://github.com/gp1981/Value_Investing_Alpha" target="_blank" rel="noopener">VIEW SOURCE ON GITHUB</a>
+        <a class="btn" href="https://github.com/gp1981/Value_Investing_Alpha/blob/main/docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md" target="_blank" rel="noopener">CLOUD DEPLOY GUIDE</a>
+        <a class="btn" href="https://github.com/gp1981/Value_Investing_Alpha/blob/main/docs/METHODOLOGY.md" target="_blank" rel="noopener">FORMULAS &amp; METHODOLOGY</a>
+      </div>
+    </section>
+
+    <!-- Pillars -->
+    <section class="pillars">
+      <div class="pillar">
+        <div class="pillar-title g">01 // MAGIC FORMULA + EPV</div>
+        <p>Dynamic universe ranking via <code>Rank(ROC) + Rank(EY)</code>, Reproduction Cost floor, Franchise Moat ratio, and 2D DCF sensitivity.</p>
+      </div>
+      <div class="pillar">
+        <div class="pillar-title cy">02 // 10Y FINANCIALS &amp; $/SHARE</div>
+        <p>Annual &amp; Quarterly IS/BS/CF with TTM rolling views, exact period-end share counts for <code>$/Share</code>, and Derived FCFF breakdowns.</p>
+      </div>
+      <div class="pillar">
+        <div class="pillar-title am">03 // FILING READER &amp; REDLINE</div>
+        <p>In-terminal 10-K, 10-Q, 8-K, and DEF 14A reader with section bookmarks, attachments, and word-level YoY / QoQ Redline Diff.</p>
+      </div>
+      <div class="pillar">
+        <div class="pillar-title pu">04 // 13F SUPERINVESTORS &amp; FORM 4</div>
+        <p>Track Buffett, Klarman, Li Lu, Pabrai, Marks &amp; more alongside 30-day Form 4 insider cluster buying and 10-K debt/RSU footnotes.</p>
+      </div>
+    </section>
+
+    <!-- Zoomable Terminal Extracts -->
+    <div class="sec-head" id="extracts">
+      <h2>TERMINAL EXTRACTS // TAP ANY PANEL TO ZOOM</h2>
+      <span>Mobile-ready previews captured from live terminal components</span>
+    </div>
+
+    <section class="extract-grid">
+      <!-- Extract 1: Fundamental Screener -->
+      <article class="extract-card" onclick="openZoom(this)">
+        <div class="extract-head">
+          <span class="g">EXTRACT 01 // FUNDAMENTAL SCREENER</span>
+          <span class="zoom-hint">TAP TO ZOOM</span>
+        </div>
+        <div class="extract-body">
+          <table class="t-table">
+            <thead>
+              <tr>
+                <th class="c">RK</th><th>SYM</th><th>COMPANY</th><th class="r">MKT CAP</th><th class="r">MC/FCFF</th><th class="r">EY</th><th class="r">ROC</th><th class="r">EPV MOS</th><th class="c">SOLV</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="c">1</td><td class="cy">TTEC</td><td>TTEC Holdings</td><td class="r">$168M</td><td class="r am">3.2x</td><td class="r g">220.2%</td><td class="r cy">256.5%</td><td class="r g">+88.4%</td><td class="c"><span class="badge b-y">YELLOW</span></td></tr>
+              <tr><td class="c">2</td><td class="cy">QTTB</td><td>Q32 Bio Inc.</td><td class="r">$74M</td><td class="r am">—</td><td class="r g">253.2%</td><td class="r cy">241.4%</td><td class="r g">+91.0%</td><td class="c"><span class="badge b-g">GREEN</span></td></tr>
+              <tr><td class="c">3</td><td class="cy">NVR</td><td>NVR, Inc.</td><td class="r">$24.1B</td><td class="r am">16.4x</td><td class="r g">117.4%</td><td class="r cy">416.2%</td><td class="r g">+42.1%</td><td class="c"><span class="badge b-g">GREEN</span></td></tr>
+              <tr><td class="c">4</td><td class="cy">PHM</td><td>PulteGroup</td><td class="r">$23.8B</td><td class="r am">11.9x</td><td class="r g">116.3%</td><td class="r cy">171.8%</td><td class="r g">+38.5%</td><td class="c"><span class="badge b-g">GREEN</span></td></tr>
+              <tr><td class="c">8</td><td class="cy">SNDK</td><td>SanDisk Corp.</td><td class="r">$102.6B</td><td class="r am">8.9x</td><td class="r g">22.8%</td><td class="r cy">134.0%</td><td class="r rd">-12.4%</td><td class="c"><span class="badge b-y">YELLOW</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="extract-caption">
+          2,600+ non-financial US equities with dynamic <code>Rank(ROC) + Rank(EY)</code>, multi-select sector/solvency filters, numeric range queries (<code>&gt;15</code>, <code>10..50</code>), and drag-resizable columns.
+        </div>
+      </article>
+
+      <!-- Extract 2: Multi-Horizon TRS, ROIC & Derived FCFF -->
+      <article class="extract-card" onclick="openZoom(this)">
+        <div class="extract-head">
+          <span class="cy">EXTRACT 02 // AAPL MULTI-HORIZON &amp; FCFF</span>
+          <span class="zoom-hint">TAP TO ZOOM</span>
+        </div>
+        <div class="extract-body">
+          <table class="t-table">
+            <thead>
+              <tr><th>HORIZON</th><th class="r">PRICE %</th><th class="r">DIV %</th><th class="r">TRS %</th><th class="r">ROIC %</th><th class="r">REV CAGR</th><th class="r">MC/FCFF</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="cy">TTM</td><td class="r">+22.8%</td><td class="r">+0.4%</td><td class="r g">+23.2%</td><td class="r cy">464.7%</td><td class="r">+15.1%</td><td class="r am">37.5x</td></tr>
+              <tr><td class="cy">3Y</td><td class="r">+85.6%</td><td class="r">+1.6%</td><td class="r g">+87.2%</td><td class="r cy">480.8%</td><td class="r">+7.7%</td><td class="r am">41.2x</td></tr>
+              <tr><td class="cy">5Y</td><td class="r">+117.2%</td><td class="r">+3.1%</td><td class="r g">+120.3%</td><td class="r cy">582.0%</td><td class="r">+5.5%</td><td class="r am">46.5x</td></tr>
+              <tr><td class="cy">10Y</td><td class="r">+1188.6%</td><td class="r">+31.9%</td><td class="r g">+1220.5%</td><td class="r cy">517.6%</td><td class="r">+8.5%</td><td class="r am">54.1x</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="extract-caption">
+          Total Return to Shareholders (Price + Dividends), Invested Capital ROIC, and Derived FCFF Payback across TTM, 3Y, 5Y, and 10Y horizons—plus per-period <code>$/Share</code> in Cash Flow statements.
+        </div>
+      </article>
+
+      <!-- Extract 3: Redline 10-K / 10-Q Diff -->
+      <article class="extract-card" onclick="openZoom(this)">
+        <div class="extract-head">
+          <span class="pu">EXTRACT 03 // REDLINE 10-K / 10-Q DIFF</span>
+          <span class="zoom-hint">TAP TO ZOOM</span>
+        </div>
+        <div class="extract-body">
+          <div style="margin-bottom:0.5rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <span class="badge b-y">SNDK 10-Q // Part I, Item 2 (MD&amp;A)</span>
+            <span class="badge b-g">66.6% SIMILARITY</span>
+            <span class="badge b-g">+1,924 ADDED</span>
+            <span class="badge b-r">-3,272 REMOVED</span>
+          </div>
+          <div style="background:#090b0e; border:1px solid var(--border); padding:0.55rem; border-radius:4px; line-height:1.6;">
+            ...total revenue increased primarily due to higher
+            <span style="background:rgba(251,113,133,0.2);color:#fda4af;text-decoration:line-through;padding:0 3px;">enterprise SSD bit shipments in Q3</span>
+            <span style="background:rgba(0,230,118,0.2);color:#6ee7b7;font-weight:700;padding:0 3px;">cloud datacenter NAND demand and favorable ASP mix</span>
+            across hyperscale customers...
+          </div>
+        </div>
+        <div class="extract-caption">
+          Word-level redline comparison across any two 10-K or 10-Q filings to spot subtle risk-factor additions, legal disclosures, and MD&amp;A shifts immediately.
+        </div>
+      </article>
+
+      <!-- Extract 4: Superinvestors 13F & Form 4 Radar -->
+      <article class="extract-card" onclick="openZoom(this)">
+        <div class="extract-head">
+          <span class="am">EXTRACT 04 // SUPERINVESTORS (13F-HR)</span>
+          <span class="zoom-hint">TAP TO ZOOM</span>
+        </div>
+        <div class="extract-body">
+          <table class="t-table">
+            <thead>
+              <tr><th>SYM</th><th>ISSUER</th><th class="r">VALUE</th><th class="r">WEIGHT</th><th class="c">QOQ ACTIVITY</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="cy">AAPL</td><td>Apple Inc.</td><td class="r">$69.9B</td><td class="r">26.2%</td><td class="c"><span class="badge b-r">REDUCED -14%</span></td></tr>
+              <tr><td class="cy">AXP</td><td>American Express</td><td class="r">$41.1B</td><td class="r">15.4%</td><td class="c"><span class="badge b-y">UNCHANGED</span></td></tr>
+              <tr><td class="cy">CB</td><td>Chubb Limited</td><td class="r">$7.8B</td><td class="r">2.9%</td><td class="c"><span class="badge b-g">ADDED +4.2%</span></td></tr>
+              <tr><td class="cy">DPZ</td><td>Domino's Pizza</td><td class="r">$0.5B</td><td class="r">0.2%</td><td class="c"><span class="badge b-g">NEW POSITION</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="extract-caption">
+          Curated 13F portfolios for 12 legendary value investors (Buffett, Klarman, Li Lu, Pabrai, Marks, Einhorn, Greenblatt, Akre) with click-through to full SEC XBRL deep-dive.
+        </div>
+      </article>
+    </section>
+
+    <footer>
+      <span>VALUE INVESTING ALPHA // MIT OPEN SOURCE</span>
+      <span>BUILT WITH FASTAPI + EDGARTOOLS + REACT + TAILWIND</span>
+    </footer>
+  </main>
+
+  <!-- Zoom Modal -->
+  <div id="zoomModal" class="modal-backdrop" onclick="closeZoom(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-bar">
+        <span id="zoomTitle" class="cy">EXTRACT PREVIEW</span>
+        <button class="btn" onclick="closeZoom()">CLOSE [ESC]</button>
+      </div>
+      <div id="zoomBody" class="modal-content"></div>
+    </div>
+  </div>
+
+  <script>
+    function openZoom(card) {
+      const title = card.querySelector('.extract-head span:first-child').textContent;
+      const body = card.querySelector('.extract-body').innerHTML;
+      const caption = card.querySelector('.extract-caption').innerHTML;
+      document.getElementById('zoomTitle').textContent = title;
+      document.getElementById('zoomBody').innerHTML = body + '<p style="margin-top:1rem;color:#8b949e;font-family:Inter,sans-serif;font-size:0.85rem;">' + caption + '</p>';
+      document.getElementById('zoomModal').classList.add('open');
+    }
+    function closeZoom() {
+      document.getElementById('zoomModal').classList.remove('open');
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeZoom(); });
+  </script>
+</body>
+</html>

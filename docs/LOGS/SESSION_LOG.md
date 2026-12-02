@@ -407,6 +407,27 @@
 
 ---
 
+## Session 11 (Part 7) - Cloud Run CI/CD + Google Auth Guide & Public GitHub Pages Showcase
+- **Date**: 2026-12-02
+- **Goal**: Author beginner-friendly Cloud Run auto-deploy + Google Sign-In guide, build a mobile-friendly Bloomberg-terminal GitHub Pages showcase (`docs/index.html`) with zoomable extracts, and add a standing update rule to `GEMINI.md`.
+
+### Actions Completed
+1. **Cloud Run Auto-Deploy & Google Sign-In Guide**:
+   - Created `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md` (covering $300 GCP credits, $5 budget alert, zero-YAML GitHub → Cloud Run continuous deployment via Cloud Build, and free-tier Google Identity / Firebase Auth login integration).
+   - Created `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md` explaining static vs split hosting.
+2. **Public GitHub Pages Showcase (`docs/index.html`)**:
+   - Built responsive dark Bloomberg-terminal showcase page with 4 interactive tap-to-zoom terminal extracts (Fundamental Screener, Multi-Horizon TRS/ROIC/FCFF, Redline 10-K/10-Q Diff, Superinvestors 13F), ready to publish from `/docs` on `main`.
+3. **Governance (`GEMINI.md`)**:
+   - Added standing rule requiring regular/milestone updates to `docs/index.html`.
+
+### Files Touched
+- `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`, `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md`, `docs/index.html`, `GEMINI.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Push `main` to GitHub (`git push origin main`), enable GitHub Pages (**Settings → Pages → `main` / `/docs`**), and connect Cloud Run using `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`. Proceed to Issue `#8` or `#6` next.
+
+---
+
 ## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
 - **Date**: 2026-12-02
 - **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
@@ -426,6 +447,27 @@
 
 ### Immediate Next Step
 - Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
+
+---
+
+## Session 11 (Part 7) - Cloud Run CI/CD + Google Auth Guide & Public GitHub Pages Showcase
+- **Date**: 2026-12-02
+- **Goal**: Author beginner-friendly Cloud Run auto-deploy + Google Sign-In guide, build a mobile-friendly Bloomberg-terminal GitHub Pages showcase (`docs/index.html`) with zoomable extracts, and add a standing update rule to `GEMINI.md`.
+
+### Actions Completed
+1. **Cloud Run Auto-Deploy & Google Sign-In Guide**:
+   - Created `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md` (covering $300 GCP credits, $5 budget alert, zero-YAML GitHub → Cloud Run continuous deployment via Cloud Build, and free-tier Google Identity / Firebase Auth login integration).
+   - Created `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md` explaining static vs split hosting.
+2. **Public GitHub Pages Showcase (`docs/index.html`)**:
+   - Built responsive dark Bloomberg-terminal showcase page with 4 interactive tap-to-zoom terminal extracts (Fundamental Screener, Multi-Horizon TRS/ROIC/FCFF, Redline 10-K/10-Q Diff, Superinvestors 13F), ready to publish from `/docs` on `main`.
+3. **Governance (`GEMINI.md`)**:
+   - Added standing rule requiring regular/milestone updates to `docs/index.html`.
+
+### Files Touched
+- `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`, `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md`, `docs/index.html`, `GEMINI.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Push `main` to GitHub (`git push origin main`), enable GitHub Pages (**Settings → Pages → `main` / `/docs`**), and connect Cloud Run using `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`. Proceed to Issue `#8` or `#6` next.
 
 ---
 
@@ -453,6 +495,27 @@
 
 ---
 
+## Session 11 (Part 7) - Cloud Run CI/CD + Google Auth Guide & Public GitHub Pages Showcase
+- **Date**: 2026-12-02
+- **Goal**: Author beginner-friendly Cloud Run auto-deploy + Google Sign-In guide, build a mobile-friendly Bloomberg-terminal GitHub Pages showcase (`docs/index.html`) with zoomable extracts, and add a standing update rule to `GEMINI.md`.
+
+### Actions Completed
+1. **Cloud Run Auto-Deploy & Google Sign-In Guide**:
+   - Created `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md` (covering $300 GCP credits, $5 budget alert, zero-YAML GitHub → Cloud Run continuous deployment via Cloud Build, and free-tier Google Identity / Firebase Auth login integration).
+   - Created `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md` explaining static vs split hosting.
+2. **Public GitHub Pages Showcase (`docs/index.html`)**:
+   - Built responsive dark Bloomberg-terminal showcase page with 4 interactive tap-to-zoom terminal extracts (Fundamental Screener, Multi-Horizon TRS/ROIC/FCFF, Redline 10-K/10-Q Diff, Superinvestors 13F), ready to publish from `/docs` on `main`.
+3. **Governance (`GEMINI.md`)**:
+   - Added standing rule requiring regular/milestone updates to `docs/index.html`.
+
+### Files Touched
+- `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`, `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md`, `docs/index.html`, `GEMINI.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Push `main` to GitHub (`git push origin main`), enable GitHub Pages (**Settings → Pages → `main` / `/docs`**), and connect Cloud Run using `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`. Proceed to Issue `#8` or `#6` next.
+
+---
+
 ## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
 - **Date**: 2026-12-02
 - **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
@@ -472,6 +535,27 @@
 
 ### Immediate Next Step
 - Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
+
+---
+
+## Session 11 (Part 7) - Cloud Run CI/CD + Google Auth Guide & Public GitHub Pages Showcase
+- **Date**: 2026-12-02
+- **Goal**: Author beginner-friendly Cloud Run auto-deploy + Google Sign-In guide, build a mobile-friendly Bloomberg-terminal GitHub Pages showcase (`docs/index.html`) with zoomable extracts, and add a standing update rule to `GEMINI.md`.
+
+### Actions Completed
+1. **Cloud Run Auto-Deploy & Google Sign-In Guide**:
+   - Created `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md` (covering $300 GCP credits, $5 budget alert, zero-YAML GitHub → Cloud Run continuous deployment via Cloud Build, and free-tier Google Identity / Firebase Auth login integration).
+   - Created `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md` explaining static vs split hosting.
+2. **Public GitHub Pages Showcase (`docs/index.html`)**:
+   - Built responsive dark Bloomberg-terminal showcase page with 4 interactive tap-to-zoom terminal extracts (Fundamental Screener, Multi-Horizon TRS/ROIC/FCFF, Redline 10-K/10-Q Diff, Superinvestors 13F), ready to publish from `/docs` on `main`.
+3. **Governance (`GEMINI.md`)**:
+   - Added standing rule requiring regular/milestone updates to `docs/index.html`.
+
+### Files Touched
+- `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`, `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md`, `docs/index.html`, `GEMINI.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Push `main` to GitHub (`git push origin main`), enable GitHub Pages (**Settings → Pages → `main` / `/docs`**), and connect Cloud Run using `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`. Proceed to Issue `#8` or `#6` next.
 
 ---
 
@@ -530,6 +614,27 @@
 
 ---
 
+## Session 11 (Part 7) - Cloud Run CI/CD + Google Auth Guide & Public GitHub Pages Showcase
+- **Date**: 2026-12-02
+- **Goal**: Author beginner-friendly Cloud Run auto-deploy + Google Sign-In guide, build a mobile-friendly Bloomberg-terminal GitHub Pages showcase (`docs/index.html`) with zoomable extracts, and add a standing update rule to `GEMINI.md`.
+
+### Actions Completed
+1. **Cloud Run Auto-Deploy & Google Sign-In Guide**:
+   - Created `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md` (covering $300 GCP credits, $5 budget alert, zero-YAML GitHub → Cloud Run continuous deployment via Cloud Build, and free-tier Google Identity / Firebase Auth login integration).
+   - Created `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md` explaining static vs split hosting.
+2. **Public GitHub Pages Showcase (`docs/index.html`)**:
+   - Built responsive dark Bloomberg-terminal showcase page with 4 interactive tap-to-zoom terminal extracts (Fundamental Screener, Multi-Horizon TRS/ROIC/FCFF, Redline 10-K/10-Q Diff, Superinvestors 13F), ready to publish from `/docs` on `main`.
+3. **Governance (`GEMINI.md`)**:
+   - Added standing rule requiring regular/milestone updates to `docs/index.html`.
+
+### Files Touched
+- `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`, `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md`, `docs/index.html`, `GEMINI.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Push `main` to GitHub (`git push origin main`), enable GitHub Pages (**Settings → Pages → `main` / `/docs`**), and connect Cloud Run using `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`. Proceed to Issue `#8` or `#6` next.
+
+---
+
 ## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
 - **Date**: 2026-12-02
 - **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
@@ -549,6 +654,27 @@
 
 ### Immediate Next Step
 - Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
+
+---
+
+## Session 11 (Part 7) - Cloud Run CI/CD + Google Auth Guide & Public GitHub Pages Showcase
+- **Date**: 2026-12-02
+- **Goal**: Author beginner-friendly Cloud Run auto-deploy + Google Sign-In guide, build a mobile-friendly Bloomberg-terminal GitHub Pages showcase (`docs/index.html`) with zoomable extracts, and add a standing update rule to `GEMINI.md`.
+
+### Actions Completed
+1. **Cloud Run Auto-Deploy & Google Sign-In Guide**:
+   - Created `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md` (covering $300 GCP credits, $5 budget alert, zero-YAML GitHub → Cloud Run continuous deployment via Cloud Build, and free-tier Google Identity / Firebase Auth login integration).
+   - Created `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md` explaining static vs split hosting.
+2. **Public GitHub Pages Showcase (`docs/index.html`)**:
+   - Built responsive dark Bloomberg-terminal showcase page with 4 interactive tap-to-zoom terminal extracts (Fundamental Screener, Multi-Horizon TRS/ROIC/FCFF, Redline 10-K/10-Q Diff, Superinvestors 13F), ready to publish from `/docs` on `main`.
+3. **Governance (`GEMINI.md`)**:
+   - Added standing rule requiring regular/milestone updates to `docs/index.html`.
+
+### Files Touched
+- `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`, `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md`, `docs/index.html`, `GEMINI.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Push `main` to GitHub (`git push origin main`), enable GitHub Pages (**Settings → Pages → `main` / `/docs`**), and connect Cloud Run using `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`. Proceed to Issue `#8` or `#6` next.
 
 ---
 
@@ -576,6 +702,27 @@
 
 ---
 
+## Session 11 (Part 7) - Cloud Run CI/CD + Google Auth Guide & Public GitHub Pages Showcase
+- **Date**: 2026-12-02
+- **Goal**: Author beginner-friendly Cloud Run auto-deploy + Google Sign-In guide, build a mobile-friendly Bloomberg-terminal GitHub Pages showcase (`docs/index.html`) with zoomable extracts, and add a standing update rule to `GEMINI.md`.
+
+### Actions Completed
+1. **Cloud Run Auto-Deploy & Google Sign-In Guide**:
+   - Created `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md` (covering $300 GCP credits, $5 budget alert, zero-YAML GitHub → Cloud Run continuous deployment via Cloud Build, and free-tier Google Identity / Firebase Auth login integration).
+   - Created `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md` explaining static vs split hosting.
+2. **Public GitHub Pages Showcase (`docs/index.html`)**:
+   - Built responsive dark Bloomberg-terminal showcase page with 4 interactive tap-to-zoom terminal extracts (Fundamental Screener, Multi-Horizon TRS/ROIC/FCFF, Redline 10-K/10-Q Diff, Superinvestors 13F), ready to publish from `/docs` on `main`.
+3. **Governance (`GEMINI.md`)**:
+   - Added standing rule requiring regular/milestone updates to `docs/index.html`.
+
+### Files Touched
+- `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`, `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md`, `docs/index.html`, `GEMINI.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Push `main` to GitHub (`git push origin main`), enable GitHub Pages (**Settings → Pages → `main` / `/docs`**), and connect Cloud Run using `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`. Proceed to Issue `#8` or `#6` next.
+
+---
+
 ## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
 - **Date**: 2026-12-02
 - **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
@@ -595,3 +742,24 @@
 
 ### Immediate Next Step
 - Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
+
+---
+
+## Session 11 (Part 7) - Cloud Run CI/CD + Google Auth Guide & Public GitHub Pages Showcase
+- **Date**: 2026-12-02
+- **Goal**: Author beginner-friendly Cloud Run auto-deploy + Google Sign-In guide, build a mobile-friendly Bloomberg-terminal GitHub Pages showcase (`docs/index.html`) with zoomable extracts, and add a standing update rule to `GEMINI.md`.
+
+### Actions Completed
+1. **Cloud Run Auto-Deploy & Google Sign-In Guide**:
+   - Created `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md` (covering $300 GCP credits, $5 budget alert, zero-YAML GitHub → Cloud Run continuous deployment via Cloud Build, and free-tier Google Identity / Firebase Auth login integration).
+   - Created `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md` explaining static vs split hosting.
+2. **Public GitHub Pages Showcase (`docs/index.html`)**:
+   - Built responsive dark Bloomberg-terminal showcase page with 4 interactive tap-to-zoom terminal extracts (Fundamental Screener, Multi-Horizon TRS/ROIC/FCFF, Redline 10-K/10-Q Diff, Superinvestors 13F), ready to publish from `/docs` on `main`.
+3. **Governance (`GEMINI.md`)**:
+   - Added standing rule requiring regular/milestone updates to `docs/index.html`.
+
+### Files Touched
+- `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`, `docs/GITHUB_PAGES_DEPLOYMENT_GUIDE.md`, `docs/index.html`, `GEMINI.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Push `main` to GitHub (`git push origin main`), enable GitHub Pages (**Settings → Pages → `main` / `/docs`**), and connect Cloud Run using `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`. Proceed to Issue `#8` or `#6` next.
