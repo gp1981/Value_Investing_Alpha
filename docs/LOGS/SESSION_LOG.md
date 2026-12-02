@@ -321,3 +321,33 @@
 
 ### Immediate Next Step
 - Test live UI against `uvicorn src.api.main:app --port 8000`, calculate/populate `fcff_5y_avg` in the screener data pipeline so `MC/FCFF 5Y` renders real 5-year averages, and proceed to **Chunk 17 (`Guru_Watcher` integration & Monetization Launch)**.
+
+---
+
+## Session 11 - Chunk 17: GitHub Bug Issues (`#1`, `#10`, `#11`) Fixed & Verified (Connected + Disconnected)
+- **Date**: 2026-12-02
+- **Goal**: Resolve all open GitHub `bug` issues (`#1`, `#10`, `#11`), verify both Local Storage (`/Volumes/T3`) connected and disconnected (`LIVE SEC EDGAR`) modes, update & close GitHub issues, and estimate effort for all `enhancement` issues (`#2`–`#9`, `#12`, `#13`).
+
+### Actions Completed
+1. **Bug `#1` (`MC/FCFF 5Y` Metric)**:
+   - Removed `MC/FCFF 5Y` column from `frontend/src/components/ScreenerTable.tsx`.
+   - Fixed `_extract_row_series()` in `src/engine/horizon_metrics.py` to filter out `is_abstract=True` header rows (which previously matched `NetCashProvidedByUsedInOperatingActivitiesAbstract` with `NaN` values, leaving `annual_fcff` empty and causing `fcff_5y_avg` to fall back to `fcff_ttm`).
+   - Enforced `len(annual_fcff) >= 5` with no TTM fallback in `compute_company_horizon_metrics()`, and updated `CompanyDrawer.tsx` to display `N/A (<5Y)` when `<5` years of FCFF data exist.
+2. **Bugs `#10` & `#11` (Redline Diff Missing Filing Dates & Content)**:
+   - Diagnosed root cause: `GET /api/company/{ticker}` only returned 25 recent mixed-form filings (mostly Form 4 / 8-K), leaving 0–1 `10-K`/`10-Q` options (`SNDK` had 0 `10-K` and 1 `10-Q`).
+   - Updated `CompanyDrawer.tsx` to fetch dedicated `/api/company/{ticker}/filings?forms={diffForm}&limit=20` when opening `REDLINE DIFF` or switching `10-K`/`10-Q`, auto-populate `diffAcc1`/`diffAcc2`, and expose `10-Q` section names (`Part I, Item 2`, `Part II, Item 1A`, etc.).
+   - Updated `compute_filing_redline_diff()` in `src/api/routes/company.py` to call `comp.get_filings(form=payload.form)` directly.
+3. **Tests & Verification**:
+   - Added `test_extract_row_series_skips_abstract_headers` and 5Y non-fallback assertions in `tests/test_api.py`.
+   - `cd frontend && npm run build`: **Passed** (`1.37s`).
+   - `.venv/bin/pytest tests/ -q`: **38 passed, 0 failed**.
+   - Connected (`/Volumes/T3`) & Disconnected (`LIVE SEC EDGAR`) API checks: `AAPL` (`mc_to_fcff_ttm=37.52`, `mc_to_fcff_5y_avg=46.51`), `SNDK` (`mc_to_fcff_ttm=8.91`, `mc_to_fcff_5y_avg=None`, 7 `10-Q` filings, `10-Q` Redline Diff HTTP `200`, `66.6%` similarity).
+   - Closed GitHub issues `#1`, `#10`, and `#11` with resolution comments.
+
+### Files Touched
+- `src/engine/horizon_metrics.py`, `src/api/routes/company.py`, `tests/test_api.py`
+- `frontend/src/components/ScreenerTable.tsx`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Tackle prioritized GitHub `enhancement` issues starting with quick wins (`#3`, `#5`) and high-impact core improvements (`#4`, `#2`, `#8`).

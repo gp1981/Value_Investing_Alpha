@@ -236,9 +236,18 @@ Chunk 17: Guru_Watcher Integration & Monetization Launch  [PENDING]
 
 ---
 
-### Chunk 17: `Guru_Watcher` Integration & Monetization Launch (Pending)
+### Chunk 17: GitHub Bug Fixes (#1, #10, #11) & Enhancement Roadmap (Completed / Next)
 
-- [ ] Compute/populate `fcff_5y_avg` in the screener data pipeline (`src/engine/` / `output/company_data.csv`) so `MC/FCFF 5Y` displays true 5-year averages.
+- [x] **Bug #1 — `MC/FCFF 5Y` Fix**: Removed `MC/FCFF 5Y` from `ScreenerTable.tsx`; fixed `_extract_row_series()` in `src/engine/horizon_metrics.py` to skip `is_abstract=True` header rows; enforced strict 5-year FCFF average (`len(annual_fcff) >= 5`) with no TTM fallback and `N/A (<5Y)` display in `CompanyDrawer.tsx`.
+- [x] **Bugs #10 & #11 — Redline Diff Fix**: Updated `CompanyDrawer.tsx` to fetch dedicated `10-K` / `10-Q` filings via `/api/company/{ticker}/filings?forms={diffForm}&limit=20`, auto-select the two latest filings, and expose `10-Q` section IDs (`Part I, Item 2`, `Part II, Item 1A`, etc.); updated `compute_filing_redline_diff()` in `src/api/routes/company.py` to filter `comp.get_filings(form=payload.form)`.
+- [x] Verified both Local Storage (`/Volumes/T3`) connected and disconnected (`LIVE SEC EDGAR`) modes (`AAPL`, `SNDK`), `npm run build`, and `pytest` (**38 passed**). Closed GitHub issues `#1`, `#10`, and `#11`.
 
+---
+
+### Chunk 18: GitHub Enhancements (`#2`–`#9`, `#12`, `#13`) & `Guru_Watcher` Integration (Pending)
+
+- [ ] **Quick Wins**: `#3` (Methodology card layout), `#5` (`edgartools` quarterly/release audit rule in `GEMINI.md` + `6.4.0` API check).
+- [ ] **High-Value Core**: `#4` (SEC retrieval error classification for non-SEC/foreign tickers like `B`, `AU`), `#2` (Derived FCFF section in `STATEMENTS`), `#8` (Estimated 13F trade price range).
+- [ ] **Major Features**: `#6` (Non-recurring CapEx normalization & overrides), `#7` (Filing Critical Matters: Debt/CAMs/CEO-Chair), `#12` (TTM Statements + Filing WACC + Bank Debt/RSUs), `#13` (Separate Greenwald EPV/Reproduction model), `#9` (12-part master architecture roadmap).
 - [ ] Copy/link `Guru_Watcher` repository into workspace and build `src/api/routes/international_gurus.py` adapter normalizing Turkey (KAP) & India (BSE/NSE) superinvestor trades into `SuperinvestorsView.tsx` (pre-13F advantage).
-- [ ] Update `docs/MONETIZATION_AND_GROWTH_STRATEGY.md` (consider adding to `.gitignore` before commercial launch) and implement Stripe + AI Filing Essay generator in Stage 3.
+- [ ] Update `docs/MONETIZATION_AND_GROWTH_STRATEGY.md` (gitignored) and implement Stripe + AI Filing Essay generator in Stage 3.

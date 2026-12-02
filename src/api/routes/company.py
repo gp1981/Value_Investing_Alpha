@@ -627,7 +627,7 @@ def compute_filing_redline_diff(
 
     try:
         comp = edgar.Company(clean_ticker)
-        filings = comp.get_filings()
+        filings = comp.get_filings(form=payload.form)
         
         f1 = None
         f2 = None

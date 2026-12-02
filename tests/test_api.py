@@ -188,9 +188,24 @@ def test_fcff_and_roic_horizon_computation():
         "accounts_payable": 100.0,
         "net_fixed_assets": 1600.0,
     }
-    fcff_ttm, mc_to_fcff_ttm, _, _, horizons = compute_company_horizon_metrics("AAPL_TEST_OFFLINE", fs_dict, 10000.0)
+    fcff_ttm, mc_to_fcff_ttm, fcff_5y_avg, mc_to_fcff_5y_avg, horizons = compute_company_horizon_metrics("AAPL_TEST_OFFLINE", fs_dict, 10000.0)
     assert fcff_ttm is not None and fcff_ttm > 0
     assert mc_to_fcff_ttm is not None and mc_to_fcff_ttm > 0
+    # Offline ticker has <5 full years of SEC history -> 5Y FCFF must be None (never fall back to TTM)
+    assert fcff_5y_avg is None
+    assert mc_to_fcff_5y_avg is None
     assert len(horizons) == 4
     assert horizons[0]["horizon"] == "TTM"
     assert horizons[0]["roic_pct"] is not None and horizons[0]["roic_pct"] > 0
+
+
+def test_extract_row_series_skips_abstract_headers():
+    import pandas as pd
+    from src.engine.horizon_metrics import _extract_row_series
+
+    df = pd.DataFrame([
+        {"concept": "NetCashProvidedByUsedInOperatingActivitiesAbstract", "label": "Operating", "is_abstract": True, "FY 2025": None, "FY 2024": None},
+        {"concept": "NetCashProvidedByUsedInOperatingActivities", "label": "Net Cash Provided by Operating Activities", "is_abstract": False, "FY 2025": 500.0, "FY 2024": 450.0},
+    ])
+    res = _extract_row_series(df, ["FY 2025", "FY 2024"], ("netcashprovidedbyusedinoperatingactivities",))
+    assert res == {"FY 2025": 500.0, "FY 2024": 450.0}

@@ -68,12 +68,14 @@ def _compute_trs_from_yfinance(ticker: str) -> Dict[str, Tuple[Optional[float], 
 
 
 def _extract_row_series(df: Optional[pd.DataFrame], period_cols: List[str], keywords: Tuple[str, ...]) -> Dict[str, float]:
-    """Extract {period: value} for the first matching US-GAAP concept/label keyword."""
+    """Extract {period: value} for the first non-abstract, populated US-GAAP concept/label keyword."""
     if df is None or df.empty:
         return {}
     df_c = df.copy()
     if "concept" not in df_c.columns:
         df_c = df_c.reset_index()
+    if "is_abstract" in df_c.columns:
+        df_c = df_c[df_c["is_abstract"] != True]
 
     for kw in keywords:
         kw_low = kw.lower()
@@ -81,8 +83,10 @@ def _extract_row_series(df: Optional[pd.DataFrame], period_cols: List[str], keyw
         if not mask.any() and "label" in df_c.columns:
             mask = df_c["label"].astype(str).str.lower().str.contains(kw_low, na=False)
         if mask.any():
-            row = df_c[mask].iloc[0]
-            return {p: _safe_num(row.get(p)) for p in period_cols}
+            for _, row in df_c[mask].iterrows():
+                series = {p: _safe_num(row.get(p)) for p in period_cols}
+                if any(v != 0.0 for v in series.values()):
+                    return series
     return {}
 
 
@@ -180,7 +184,8 @@ def compute_company_horizon_metrics(
     except Exception:
         pass
 
-    fcff_5y_avg = round(sum(annual_fcff[:5]) / len(annual_fcff[:5]), 2) if len(annual_fcff) >= 2 else fcff_ttm
+    # Require 5 full fiscal years of usable FCFF data; never fall back to TTM
+    fcff_5y_avg = round(sum(annual_fcff[:5]) / 5.0, 2) if len(annual_fcff) >= 5 else None
     mc_to_fcff_5y_avg = round(market_cap / fcff_5y_avg, 2) if fcff_5y_avg and fcff_5y_avg > 0 and market_cap > 0 else None
 
     def _rev_cagr(n_years: int) -> Optional[float]:
@@ -192,6 +197,8 @@ def compute_company_horizon_metrics(
         return None
 
     def _avg_slice(vals: List[float], n: int) -> Optional[float]:
+        if len(vals) < n:
+            return None
         s = vals[:n]
         return round(sum(s) / len(s), 2) if s else None
 

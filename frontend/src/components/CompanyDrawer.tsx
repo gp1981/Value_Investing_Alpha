@@ -173,6 +173,8 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
 
   // Redline Diff State
   const [diffForm, setDiffForm] = useState<'10-K' | '10-Q'>('10-K');
+  const [diffFilings, setDiffFilings] = useState<SECFilingItem[]>([]);
+  const [isDiffFilingsLoading, setIsDiffFilingsLoading] = useState(false);
   const [diffAcc1, setDiffAcc1] = useState<string>('');
   const [diffAcc2, setDiffAcc2] = useState<string>('');
   const [diffSection, setDiffSection] = useState<string>('Item 1');
@@ -404,6 +406,33 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
       setIsFullTextSearching(false);
     }
   };
+
+  // Load dedicated 10-K / 10-Q filings list when entering FILING_DIFF or switching diffForm
+  useEffect(() => {
+    if (activeMainTab === 'FILING_DIFF' && ticker) {
+      let cancelled = false;
+      setIsDiffFilingsLoading(true);
+      setDiffError(null);
+      fetch(`/api/company/${ticker}/filings?forms=${encodeURIComponent(diffForm)}&limit=20`)
+        .then((r) => (r.ok ? r.json() : []))
+        .then((list: SECFilingItem[]) => {
+          if (cancelled) return;
+          const items = Array.isArray(list) ? list : [];
+          setDiffFilings(items);
+          setDiffAcc1(items[0]?.accession_number || '');
+          setDiffAcc2(items[1]?.accession_number || '');
+        })
+        .catch(() => {
+          if (!cancelled) setDiffFilings([]);
+        })
+        .finally(() => {
+          if (!cancelled) setIsDiffFilingsLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [activeMainTab, ticker, diffForm]);
 
   // Load Filing Content when accession or section changes
   useEffect(() => {
@@ -771,10 +800,10 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                   {data.mc_to_fcff_ttm != null ? `${data.mc_to_fcff_ttm.toFixed(1)}x` : '—'}
                 </div>
               </div>
-              <div>
+              <div title="Market Cap / 5-Year Average Annual FCFF (requires 5 full fiscal years)">
                 <div className="text-[10px] text-terminal-muted">MC / FCFF (5Y)</div>
                 <div className="text-sm font-bold text-amber-300/90 tabular-numbers">
-                  {data.mc_to_fcff_5y_avg != null ? `${data.mc_to_fcff_5y_avg.toFixed(1)}x` : '—'}
+                  {data.mc_to_fcff_5y_avg != null ? `${data.mc_to_fcff_5y_avg.toFixed(1)}x` : 'N/A (<5Y)'}
                 </div>
               </div>
               <div>
@@ -1652,7 +1681,12 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                   <label className="text-[10px] text-terminal-muted block mb-1">FORM TYPE:</label>
                   <select
                     value={diffForm}
-                    onChange={(e) => setDiffForm(e.target.value as any)}
+                    onChange={(e) => {
+                      const nextForm = e.target.value as '10-K' | '10-Q';
+                      setDiffForm(nextForm);
+                      setDiffResult(null);
+                      setDiffSection(nextForm === '10-Q' ? 'Part I, Item 2' : 'Item 1');
+                    }}
                     className="w-full bg-terminal-bg border border-terminal-border rounded px-2 py-1 text-xs text-terminal-text focus:outline-none focus:border-purple-400"
                   >
                     <option value="10-K">10-K (Annual Report)</option>
@@ -1661,19 +1695,20 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                 </div>
 
                 <div>
-                  <label className="text-[10px] text-terminal-muted block mb-1">NEWER FILING (CURRENT):</label>
+                  <label className="text-[10px] text-terminal-muted block mb-1">
+                    NEWER FILING (CURRENT) {isDiffFilingsLoading ? '— LOADING...' : `(${diffFilings.length})`}:
+                  </label>
                   <select
                     value={diffAcc1}
                     onChange={(e) => setDiffAcc1(e.target.value)}
-                    className="w-full bg-terminal-bg border border-terminal-border rounded px-2 py-1 text-xs text-terminal-text focus:outline-none focus:border-purple-400"
+                    disabled={isDiffFilingsLoading || diffFilings.length === 0}
+                    className="w-full bg-terminal-bg border border-terminal-border rounded px-2 py-1 text-xs text-terminal-text focus:outline-none focus:border-purple-400 disabled:opacity-50"
                   >
-                    {(data?.filings || [])
-                      .filter((f) => f.form === diffForm)
-                      .map((f) => (
-                        <option key={f.accession_number} value={f.accession_number}>
-                          {f.filing_date} ({f.accession_number})
-                        </option>
-                      ))}
+                    {diffFilings.map((f) => (
+                      <option key={f.accession_number} value={f.accession_number}>
+                        {f.filing_date} ({f.accession_number})
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1682,15 +1717,14 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                   <select
                     value={diffAcc2}
                     onChange={(e) => setDiffAcc2(e.target.value)}
-                    className="w-full bg-terminal-bg border border-terminal-border rounded px-2 py-1 text-xs text-terminal-text focus:outline-none focus:border-purple-400"
+                    disabled={isDiffFilingsLoading || diffFilings.length < 2}
+                    className="w-full bg-terminal-bg border border-terminal-border rounded px-2 py-1 text-xs text-terminal-text focus:outline-none focus:border-purple-400 disabled:opacity-50"
                   >
-                    {(data?.filings || [])
-                      .filter((f) => f.form === diffForm)
-                      .map((f) => (
-                        <option key={f.accession_number} value={f.accession_number}>
-                          {f.filing_date} ({f.accession_number})
-                        </option>
-                      ))}
+                    {diffFilings.map((f) => (
+                      <option key={f.accession_number} value={f.accession_number}>
+                        {f.filing_date} ({f.accession_number})
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1701,13 +1735,26 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                     onChange={(e) => setDiffSection(e.target.value)}
                     className="w-full bg-terminal-bg border border-terminal-border rounded px-2 py-1 text-xs text-terminal-text focus:outline-none focus:border-purple-400"
                   >
-                    <option value="Item 1">Item 1 - Business</option>
-                    <option value="Item 1A">Item 1A - Risk Factors</option>
-                    <option value="Item 1C">Item 1C - Cybersecurity</option>
-                    <option value="Item 3">Item 3 - Legal Proceedings</option>
-                    <option value="Item 7">Item 7 - MD&amp;A</option>
-                    <option value="Item 7A">Item 7A - Market Risk</option>
-                    <option value="Item 8">Item 8 - Financial Statements</option>
+                    {diffForm === '10-Q' ? (
+                      <>
+                        <option value="Part I, Item 1">Part I, Item 1 - Financial Statements</option>
+                        <option value="Part I, Item 2">Part I, Item 2 - MD&amp;A</option>
+                        <option value="Part I, Item 3">Part I, Item 3 - Market Risk</option>
+                        <option value="Part I, Item 4">Part I, Item 4 - Controls &amp; Procedures</option>
+                        <option value="Part II, Item 1">Part II, Item 1 - Legal Proceedings</option>
+                        <option value="Part II, Item 1A">Part II, Item 1A - Risk Factors</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="Item 1">Item 1 - Business</option>
+                        <option value="Item 1A">Item 1A - Risk Factors</option>
+                        <option value="Item 1C">Item 1C - Cybersecurity</option>
+                        <option value="Item 3">Item 3 - Legal Proceedings</option>
+                        <option value="Item 7">Item 7 - MD&amp;A</option>
+                        <option value="Item 7A">Item 7A - Market Risk</option>
+                        <option value="Item 8">Item 8 - Financial Statements</option>
+                      </>
+                    )}
                   </select>
                 </div>
               </div>
