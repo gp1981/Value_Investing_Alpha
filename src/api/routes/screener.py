@@ -329,6 +329,31 @@ def _get_filtered_screener_data(
                 continue
         filtered.append(row)
 
+    # Dynamically compute Magic Formula Rank within the active filtered universe:
+    # 1. Rank descending by EY (Earnings Yield = EBIT / EV)
+    # 2. Rank descending by ROC (Return on Capital = EBIT / Tangible Capital)
+    # 3. Sum ranks (EY Rank + ROC Rank) and rank ascending -> magic_formula_rank
+    if filtered:
+        ey_order = sorted(range(len(filtered)), key=lambda idx: float(filtered[idx].get("earnings_yield", 0.0) or 0.0), reverse=True)
+        ey_ranks = [0] * len(filtered)
+        for pos, idx in enumerate(ey_order):
+            if pos > 0 and float(filtered[idx].get("earnings_yield", 0.0) or 0.0) == float(filtered[ey_order[pos - 1]].get("earnings_yield", 0.0) or 0.0):
+                ey_ranks[idx] = ey_ranks[ey_order[pos - 1]]
+            else:
+                ey_ranks[idx] = pos + 1
+
+        roc_order = sorted(range(len(filtered)), key=lambda idx: float(filtered[idx].get("return_on_capital", 0.0) or 0.0), reverse=True)
+        roc_ranks = [0] * len(filtered)
+        for pos, idx in enumerate(roc_order):
+            if pos > 0 and float(filtered[idx].get("return_on_capital", 0.0) or 0.0) == float(filtered[roc_order[pos - 1]].get("return_on_capital", 0.0) or 0.0):
+                roc_ranks[idx] = roc_ranks[roc_order[pos - 1]]
+            else:
+                roc_ranks[idx] = pos + 1
+
+        mf_order = sorted(range(len(filtered)), key=lambda idx: (ey_ranks[idx] + roc_ranks[idx], roc_ranks[idx], ey_ranks[idx]))
+        for mf_rk, idx in enumerate(mf_order, start=1):
+            filtered[idx]["magic_formula_rank"] = mf_rk
+
     # Collect all available sectors from the pre-filtered dataset
     available_sectors = sorted({
         str(r.get("sector") or r.get("industry") or "").strip()
@@ -365,8 +390,9 @@ def _get_filtered_screener_data(
 
         items_all.sort(key=_item_sort_val, reverse=reverse)
         sliced_items = items_all[offset:offset + limit]
-        for i, it in enumerate(sliced_items):
-            it.rank = offset + i + 1
+        for it in sliced_items:
+            if it.magic_formula_rank is not None:
+                it.rank = it.magic_formula_rank
         return sliced_items, source, total_filtered, available_sectors
 
     total_filtered = len(filtered)
@@ -390,7 +416,10 @@ def _get_filtered_screener_data(
 
     # Paginate: apply offset then limit
     sliced = filtered[offset:offset + limit]
-    items = [_df_row_to_stock_item(row, rank=offset + i + 1) for i, row in enumerate(sliced)]
+    items = [
+        _df_row_to_stock_item(row, rank=int(row.get("magic_formula_rank") or (offset + i + 1)))
+        for i, row in enumerate(sliced)
+    ]
     return items, source, total_filtered, available_sectors
 
 @router.get("/results", response_model=ScreenerResultsResponse)

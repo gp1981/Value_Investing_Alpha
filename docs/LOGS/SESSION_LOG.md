@@ -374,3 +374,28 @@
 
 ### Immediate Next Step
 - Proceed to Issue `#2` (Derived FCFF section in `STATEMENTS`) or `#8` (Estimated 13F trade price range).
+
+---
+
+## Session 11 (Part 3) - Issue `#14`: Dynamic Magic Formula `RK` Ranking & Documentation
+- **Date**: 2026-12-02
+- **Goal**: Audit Fundamental Screener `RK` column against Greenblatt's Magic Formula (`Rank(ROC Rank + EY Rank)`), document as GitHub issue `#14`, resolve, update docs & `MethodologyView.tsx`, verify, and commit.
+
+### Actions Completed
+1. **GitHub Issue `#14`**: Created and closed issue `#14` documenting that `src/api/routes/screener.py` previously used static global CSV ranks and overwrote `item.rank` (`RK`) with sequential sort row index, and that `MethodologyView.tsx` omitted the ranking formula.
+2. **Dynamic Magic Formula Ranking (`src/api/routes/screener.py`, `ScreenerTable.tsx`)**:
+   - Recomputed `EY Rank` (descending) + `ROC Rank` (descending) → `magic_formula_rank` over the active filtered universe, and preserved `item.rank = item.magic_formula_rank` regardless of table sort column.
+3. **Documentation (`MethodologyView.tsx`, `docs/METHODOLOGY.md`)**:
+   - Added `Magic Formula Combined Rank (RK)` to Card 2 in `MethodologyView.tsx` and updated Section 2.4 in `docs/METHODOLOGY.md`.
+4. **Verification**:
+   - Added `test_screener_magic_formula_rank_preserved_across_sorts` in `tests/test_api.py`.
+   - `cd frontend && npm run build`: **Passed** (`1.40s`).
+   - `.venv/bin/pytest tests/ -q`: **34 passed, 6 skipped** (disconnected mode).
+
+### Files Touched
+- `src/api/routes/screener.py`, `tests/test_api.py`
+- `frontend/src/components/ScreenerTable.tsx`, `frontend/src/components/MethodologyView.tsx`
+- `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to Issue `#2` (Derived FCFF section in `STATEMENTS`) or `#8` (Estimated 13F trade price range).

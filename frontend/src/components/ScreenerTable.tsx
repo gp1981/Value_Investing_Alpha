@@ -59,7 +59,7 @@ interface ColumnDef {
 }
 
 const COLUMNS: ColumnDef[] = [
-  { key: 'rank', label: 'RK', align: 'center', minWidth: 36, defaultWidth: 42, filterType: 'numeric', format: (i) => String(i.rank), rawValue: (i) => i.rank },
+  { key: 'rank', label: 'RK', align: 'center', minWidth: 36, defaultWidth: 46, filterType: 'numeric', format: (i) => String(i.magic_formula_rank ?? i.rank), rawValue: (i) => i.magic_formula_rank ?? i.rank, tooltip: 'Magic Formula Rank = Rank(ROC Rank + EY Rank) within active filtered universe' },
   { key: 'ticker', label: 'SYM', align: 'left', minWidth: 50, defaultWidth: 64, filterType: 'text', format: (i) => i.ticker, rawValue: (i) => i.ticker, colorClass: () => 'text-terminal-cyan font-bold tracking-wider' },
   { key: 'company_name', label: 'COMPANY', align: 'left', minWidth: 100, defaultWidth: 170, filterType: 'text', format: (i) => i.company_name, rawValue: (i) => i.company_name },
   { key: 'sector', label: 'SECTOR', align: 'left', minWidth: 70, defaultWidth: 120, filterType: 'multi', format: (i) => i.sector || '—', rawValue: (i) => i.sector || '' },

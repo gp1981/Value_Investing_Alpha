@@ -219,3 +219,21 @@ def test_company_error_classification_non_us_and_invalid():
     assert isinstance(detail, dict)
     assert detail.get("error_category") in ("ticker_not_found", "sec_service_unavailable", "missing_filings", "foreign_issuer_no_10k")
     assert "message" in detail and "guidance" in detail
+
+
+def test_screener_magic_formula_rank_preserved_across_sorts():
+    """Verify RK / magic_formula_rank is computed via ROC+EY ranks and stays invariant when sorting by market_cap."""
+    r_mf = client.get("/api/screener/results?limit=10&sort_by=magic_formula_rank&sort_order=asc")
+    assert r_mf.status_code == 200
+    items_mf = r_mf.json()["items"]
+    assert len(items_mf) > 0
+    assert items_mf[0]["rank"] == items_mf[0]["magic_formula_rank"] == 1
+    ranks_by_ticker = {it["ticker"]: it["magic_formula_rank"] for it in items_mf}
+
+    r_mc = client.get("/api/screener/results?limit=50&sort_by=market_cap&sort_order=desc")
+    assert r_mc.status_code == 200
+    items_mc = r_mc.json()["items"]
+    for it in items_mc:
+        assert it["rank"] == it["magic_formula_rank"]
+        if it["ticker"] in ranks_by_ticker:
+            assert it["magic_formula_rank"] == ranks_by_ticker[it["ticker"]]

@@ -37,6 +37,11 @@ const FORMULAS = [
         formula: 'ROC = EBIT / TCE',
         notes: 'Operating efficiency on tangible capital deployed.',
       },
+      {
+        name: 'Magic Formula Combined Rank (RK)',
+        formula: 'Magic Rank = Rank_desc(ROC) + Rank_desc(EY); RK = Rank_asc(Magic Rank)',
+        notes: 'Ranks all non-financial companies in the active filtered universe descending by ROC and descending by EY, sums both ranks, and orders ascending (Rank 1 = lowest combined sum).',
+      },
     ],
   },
   {

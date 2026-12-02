@@ -74,7 +74,8 @@ Standard implementations treat 100% of cash as excess. The screener optionally r
 2. Rank all companies descending by `ROC (%)` $\rightarrow \text{Rank}_{\text{ROC}}$ (Rank 1 = Highest Return on Capital).
 3. Combine ranks:
    $$\text{Magic Rank} = \text{Rank}_{\text{EY}} + \text{Rank}_{\text{ROC}}$$
-4. Sort by $\text{Magic Rank}$ ascending to produce sequential `Magic Formula Rank` (1, 2, 3...).
+4. Sort by $\text{Magic Rank}$ ascending to produce sequential `Magic Formula Rank` (1, 2, 3...), displayed in the Screener's `RK` column.
+5. **Dynamic Universe Ranking**: In the web Screener (`/api/screener/results`), `RK` is recomputed dynamically over the active filtered universe (`min_market_cap`, `sector`, `exclude_financials`) and preserved regardless of which column the table is sorted by.
 
 ---
 
