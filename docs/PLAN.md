@@ -244,10 +244,12 @@ Chunk 17: Guru_Watcher Integration & Monetization Launch  [PENDING]
 
 ---
 
-### Chunk 18: GitHub Enhancements (`#2`–`#9`, `#12`, `#13`) & `Guru_Watcher` Integration (Pending)
+### Chunk 18: Batch A Enhancements (`#3`, `#5`, `#4`) & Remaining Roadmap (In Progress)
 
-- [ ] **Quick Wins**: `#3` (Methodology card layout), `#5` (`edgartools` quarterly/release audit rule in `GEMINI.md` + `6.4.0` API check).
-- [ ] **High-Value Core**: `#4` (SEC retrieval error classification for non-SEC/foreign tickers like `B`, `AU`), `#2` (Derived FCFF section in `STATEMENTS`), `#8` (Estimated 13F trade price range).
+- [x] **Issue `#3` — Rebalance Methodology & Formulas Card Layout**: Updated `frontend/src/components/MethodologyView.tsx` so Card 1 spans `lg:col-span-2` with uniform flex card spacing, eliminating disproportionate vertical whitespace.
+- [x] **Issue `#5` — Keep EDGAR Integration Updated with `edgartools`**: Added standing quarterly/major-release `edgartools` maintenance rule in `GEMINI.md` and audited `6.4.0` integration.
+- [x] **Issue `#4` — Improve SEC Filing Data Retrieval Error Handling**: Added structured error classification (`foreign_issuer_no_10k`, `ticker_not_found`, `missing_filings`, `sec_service_unavailable`, `internal_error`) and logging in `src/api/routes/company.py`, plus `DATA UNAVAILABLE` UI panel in `CompanyDrawer.tsx`. Verified on `B`, `AU`, and `INVALID_XYZ_999`.
+- [ ] **High-Value Core**: `#2` (Derived FCFF section in `STATEMENTS`), `#8` (Estimated 13F trade price range).
 - [ ] **Major Features**: `#6` (Non-recurring CapEx normalization & overrides), `#7` (Filing Critical Matters: Debt/CAMs/CEO-Chair), `#12` (TTM Statements + Filing WACC + Bank Debt/RSUs), `#13` (Separate Greenwald EPV/Reproduction model), `#9` (12-part master architecture roadmap).
 - [ ] Copy/link `Guru_Watcher` repository into workspace and build `src/api/routes/international_gurus.py` adapter normalizing Turkey (KAP) & India (BSE/NSE) superinvestor trades into `SuperinvestorsView.tsx` (pre-13F advantage).
 - [ ] Update `docs/MONETIZATION_AND_GROWTH_STRATEGY.md` (gitignored) and implement Stripe + AI Filing Essay generator in Stage 3.

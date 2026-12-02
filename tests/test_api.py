@@ -209,3 +209,13 @@ def test_extract_row_series_skips_abstract_headers():
     ])
     res = _extract_row_series(df, ["FY 2025", "FY 2024"], ("netcashprovidedbyusedinoperatingactivities",))
     assert res == {"FY 2025": 500.0, "FY 2024": 450.0}
+
+
+def test_company_error_classification_non_us_and_invalid():
+    """Verify structured error classification for non-US / invalid tickers."""
+    resp = client.get("/api/company/INVALID_XYZ_999")
+    assert resp.status_code in (404, 503)
+    detail = resp.json().get("detail")
+    assert isinstance(detail, dict)
+    assert detail.get("error_category") in ("ticker_not_found", "sec_service_unavailable", "missing_filings", "foreign_issuer_no_10k")
+    assert "message" in detail and "guidance" in detail

@@ -34,6 +34,11 @@
 
 ### Development Standards
 - **Data Integrity**: Prioritize SEC XBRL filings (`edgartools`) over commercial APIs. Use `yfinance` primarily for real-time market cap, price, and beta.
+- **Periodic `edgartools` Maintenance (Standing Rule)**: Approximately once per quarter or following a major `edgartools` release (`https://github.com/dgunning/edgartools/releases`):
+  1. Review the latest stable `edgartools` release notes.
+  2. Compare the repository's existing usage (`src/data/sec_provider.py`, `src/api/routes/company.py`, `src/engine/horizon_metrics.py`) with current supported APIs.
+  3. Migrate applicable functions/methods and remove deprecated calls without unnecessary churn.
+  4. Run the filing ingestion and parsing tests (`pytest tests/test_edgar_upgrade.py tests/test_api.py`).
 - **Data-Dense Design**: Adhere to the `data-dense-design` skill guidelines for the UI: compact layouts (2-4px padding), monospace numbers, tabular alignment, high information density, muted red/green delta highlights.
 - **FastAPI Standards**: Follow `fastapi-pro` patterns: Pydantic V2 schemas, async endpoints, modular APIRouter structure, OpenAPI tags, typed dependencies.
 - **Testing**: Maintain tests in `tests/`. Run `pytest tests/` regularly.

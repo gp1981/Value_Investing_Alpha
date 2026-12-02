@@ -1,12 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Dict, Any, List, Optional
 import dataclasses
+import logging
 import os
 import re
 import difflib
 from datetime import date, timedelta
 import pandas as pd
 import edgar
+
+logger = logging.getLogger(__name__)
 
 from src.api.schemas.company import (
     CompanyDetailResponse,
@@ -238,30 +241,71 @@ def get_company_details(
                 last_updated="2026-11-15T00:00:00"
             )
         else:
-            # Resilient fallback for 13F superinvestor holdings (e.g. ETFs, ADRs, or tickers without full XBRL)
-            try:
-                from src.data.schemas import FinancialStatement, MarketData
-                comp = edgar.Company(clean_ticker)
-                comp_name = getattr(comp, "name", None)
-                if comp_name:
-                    md_fb = integrator.market_provider.get_market_data(clean_ticker)
-                    if md_fb is None:
-                        md_fb = MarketData(ticker=clean_ticker, price=0.0, market_cap=0.0, shares_outstanding=1, last_updated="")
-                    fs = FinancialStatement(
-                        ticker=clean_ticker,
-                        company_name=comp_name,
-                        sic_code=getattr(comp, "sic", None),
-                        industry=getattr(comp, "industry", "N/A") or "N/A",
-                        shares_outstanding=md_fb.shares_outstanding or 1,
-                    )
-                    md = md_fb
-            except Exception:
-                pass
+            # Classify why retrieval failed (non-SEC/foreign issuer vs invalid ticker vs SEC network error)
+            err_cat = "ticker_not_found"
+            status_code = 404
+            comp_name = None
+            is_foreign = False
+            message = f"No SEC filing data was found for '{clean_ticker}'."
+            guidance = "Verify the ticker symbol. If this is a foreign-listed or non-U.S. company, it may not be required to file with the SEC."
 
-        if fs is None or md is None:
+            try:
+                comp = edgar.Company(clean_ticker)
+                if getattr(comp, "not_found", False):
+                    err_cat = "ticker_not_found"
+                    logger.info("SEC lookup coverage gap (ticker_not_found): %s", clean_ticker)
+                else:
+                    comp_name = getattr(comp, "name", None)
+                    is_foreign = bool(getattr(comp, "is_foreign", False))
+                    # Check if company only files 20-F/40-F/6-K (foreign private issuer) or has no 10-K/10-Q
+                    all_f = comp.get_filings(form=["10-K", "10-Q"])
+                    has_us_gaap = bool(all_f and len(all_f) > 0)
+                    foreign_f = comp.get_filings(form=["20-F", "40-F", "6-K"])
+                    has_foreign = bool(foreign_f and len(foreign_f) > 0)
+                    if is_foreign or (has_foreign and not has_us_gaap):
+                        err_cat = "foreign_issuer_no_10k"
+                        message = f"No SEC 10-K/10-Q filing data was found for {comp_name or clean_ticker} ({clean_ticker})."
+                        guidance = "This company is a Foreign Private Issuer (filing Form 20-F/40-F/6-K) or non-U.S. registrant and does not file standard US-GAAP 10-K/10-Q XBRL statements."
+                        logger.info("SEC lookup coverage gap (%s): %s (%s)", err_cat, clean_ticker, comp_name)
+                    elif not has_us_gaap:
+                        err_cat = "missing_filings"
+                        message = f"No SEC filing data was found for {comp_name or clean_ticker} ({clean_ticker})."
+                        guidance = "The issuer exists in EDGAR, but no 10-K or 10-Q XBRL filings are available (it may be an ETF, SPAC, or newly registered entity)."
+                        logger.info("SEC lookup coverage gap (%s): %s", err_cat, clean_ticker)
+                    else:
+                        err_cat = "parsing_or_market_gap"
+                        message = f"Fundamental or market data could not be assembled for {comp_name or clean_ticker} ({clean_ticker})."
+                        guidance = "SEC filings exist, but XBRL tags or market price data were incomplete. Try RE-SYNC SEC or inspect raw filings."
+                        logger.warning("SEC assembly gap (%s): %s", err_cat, clean_ticker)
+            except Exception as exc:
+                exc_name = type(exc).__name__
+                exc_str = str(exc).lower()
+                if any(k in exc_str for k in ("timeout", "connection", "network", "429", "503", "502", "ssl", "dns")):
+                    err_cat = "sec_service_unavailable"
+                    status_code = 503
+                    message = f"Temporary SEC EDGAR or network failure while fetching '{clean_ticker}'."
+                    guidance = "SEC EDGAR may be temporarily throttled or unreachable. Wait a few seconds and retry."
+                    logger.warning("SEC network/service failure for %s (%s): %s", clean_ticker, exc_name, exc)
+                elif "notfound" in exc_name.lower() or "not found" in exc_str:
+                    err_cat = "ticker_not_found"
+                    logger.info("SEC lookup coverage gap (ticker_not_found): %s", clean_ticker)
+                else:
+                    err_cat = "internal_error"
+                    status_code = 500
+                    message = f"Internal retrieval error for '{clean_ticker}' ({exc_name})."
+                    guidance = "An unexpected application or parsing error occurred. Check server logs for details."
+                    logger.exception("Unexpected error retrieving %s", clean_ticker)
+
             raise HTTPException(
-                status_code=404,
-                detail=f"Could not retrieve fundamental or market data for {clean_ticker}. Verify ticker symbol."
+                status_code=status_code,
+                detail={
+                    "error_category": err_cat,
+                    "ticker": clean_ticker,
+                    "company_name": comp_name,
+                    "is_foreign": is_foreign,
+                    "message": message,
+                    "guidance": guidance,
+                },
             )
 
     # 1. Magic Formula Calculations

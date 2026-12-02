@@ -142,14 +142,19 @@ export const MethodologyView: React.FC = () => {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {FORMULAS.map((sec) => (
-          <div key={sec.category} className="bg-terminal-card border border-terminal-border rounded p-3 space-y-2.5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+        {FORMULAS.map((sec, idx) => (
+          <div
+            key={sec.category}
+            className={`bg-terminal-card border border-terminal-border rounded p-3 flex flex-col space-y-2.5 ${
+              idx === 0 ? 'lg:col-span-2' : ''
+            }`}
+          >
             <div className={`font-bold border-b border-terminal-border pb-1.5 flex items-center gap-1.5 ${sec.color}`}>
               <BookOpen className="w-3.5 h-3.5" />
               <span>{sec.category}</span>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 flex-1">
               {sec.items.map((item) => (
                 <div key={item.name} className="p-2 rounded bg-terminal-bg border border-terminal-border/50 space-y-1">
                   <div className="font-bold text-terminal-text text-[11.5px] flex items-center gap-1.5">

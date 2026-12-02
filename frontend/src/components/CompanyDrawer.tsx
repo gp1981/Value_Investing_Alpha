@@ -82,6 +82,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
   const [data, setData] = useState<CompanyDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorMeta, setErrorMeta] = useState<{ category?: string; guidance?: string; companyName?: string } | null>(null);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [activeMainTab, setActiveMainTab] = useState<'OVERVIEW' | 'STATEMENTS' | 'FILING_VIEWER' | 'FILING_DIFF' | 'INSIDERS' | 'EVENTS_GOV' | 'SEASONALITY'>('OVERVIEW');
 
@@ -248,11 +249,17 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
     const fetchDetails = async (refresh = false) => {
       setIsLoading(true);
       setError(null);
+      setErrorMeta(null);
       try {
         const res = await fetch(`/api/company/${ticker}${refresh ? '?refresh=true' : ''}`);
         if (!res.ok) {
           const errJson = await res.json().catch(() => ({}));
-          throw new Error(errJson.detail || `Failed to load details for ${ticker}`);
+          const d = errJson.detail;
+          if (d && typeof d === 'object') {
+            setErrorMeta({ category: d.error_category, guidance: d.guidance, companyName: d.company_name });
+            throw new Error(d.message || `Data unavailable for ${ticker}`);
+          }
+          throw new Error(d || `Failed to load details for ${ticker}`);
         }
         const json: CompanyDetailResponse = await res.json();
         setData(json);
@@ -773,9 +780,24 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
       {/* 4. Tab Body Area */}
       <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
         {error && (
-          <div className="p-3 bg-red-950/40 border border-red-800/50 rounded text-terminal-red flex items-center gap-2">
-            <AlertCircle className="w-4 h-4" />
-            <span>{error}</span>
+          <div className="p-3 bg-red-950/40 border border-red-800/50 rounded text-terminal-red space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>DATA UNAVAILABLE{errorMeta?.companyName ? ` — ${errorMeta.companyName}` : ''}</span>
+              </div>
+              {errorMeta?.category && (
+                <span className="px-1.5 py-0.5 rounded bg-red-950 border border-red-700/60 text-[9.5px] uppercase text-rose-300">
+                  {errorMeta.category.replace(/_/g, ' ')}
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] text-rose-200">{error}</div>
+            {errorMeta?.guidance && (
+              <div className="text-[10.5px] text-terminal-muted border-t border-red-800/30 pt-1">
+                {errorMeta.guidance}
+              </div>
+            )}
           </div>
         )}
 

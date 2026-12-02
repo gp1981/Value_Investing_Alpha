@@ -351,3 +351,26 @@
 
 ### Immediate Next Step
 - Tackle prioritized GitHub `enhancement` issues starting with quick wins (`#3`, `#5`) and high-impact core improvements (`#4`, `#2`, `#8`).
+
+---
+
+## Session 11 (Part 2) - Chunk 18: Batch A Enhancements (`#3`, `#5`, `#4`)
+- **Date**: 2026-12-02
+- **Goal**: Complete Batch A (`#3`, `#5`, `#4`), verify with `npm run build` and `pytest`, close GitHub issues `#3`, `#4`, `#5`, and commit.
+
+### Actions Completed
+1. **Issue `#3` (`MethodologyView.tsx`)**: Made Card 1 (`TTM Normalization`) `lg:col-span-2` with `items-stretch` and `flex-col` so Cards 2–5 align evenly without wasted whitespace.
+2. **Issue `#5` (`GEMINI.md`)**: Added the standing quarterly/major-release `edgartools` maintenance & release-notes audit rule under `Development Standards`.
+3. **Issue `#4` (`src/api/routes/company.py`, `CompanyDrawer.tsx`, `tests/test_api.py`)**:
+   - Added structured SEC error classification (`foreign_issuer_no_10k` for `20-F`/`40-F`/`6-K` issuers like `B` and `AU`, `ticker_not_found`, `missing_filings`, `sec_service_unavailable`, `internal_error`) with level-appropriate logging (`info`/`warning`/`exception`).
+   - Added `DATA UNAVAILABLE` banner in `CompanyDrawer.tsx` showing category badge, issuer name, and guidance.
+   - Verified `B`, `AU`, `INVALID_XYZ_999`, `npm run build` (`1.53s`), and `pytest` (**33 passed, 6 skipped** in disconnected mode).
+   - Closed GitHub issues `#3`, `#4`, and `#5`.
+
+### Files Touched
+- `GEMINI.md`, `src/api/routes/company.py`, `tests/test_api.py`
+- `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to Issue `#2` (Derived FCFF section in `STATEMENTS`) or `#8` (Estimated 13F trade price range).
