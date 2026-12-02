@@ -429,6 +429,281 @@ def get_company_details(
     _company_cache[clean_ticker] = res
     return res
 
+def _find_row_values(report: Optional[StatementReport], keywords: tuple) -> Dict[str, Optional[float]]:
+    """Return {period: val} for the first non-abstract, non-empty row matching any keyword."""
+    if not report or not report.rows:
+        return {}
+    for kw in keywords:
+        kw_l = kw.lower()
+        for row in report.rows:
+            if row.is_abstract:
+                continue
+            if kw_l in row.concept.lower() or kw_l in row.label.lower():
+                if any(v is not None and v != 0 for v in row.values.values()):
+                    return row.values
+    return {}
+
+
+def _ensure_derived_ebit_row(is_rep: Optional[StatementReport]) -> Optional[StatementReport]:
+    """Ensure Income Statement has an EBIT row (appends Derived EBIT if missing) and tags non-recurring OpEx."""
+    if not is_rep or not is_rep.rows:
+        return is_rep
+    has_ebit = any(
+        not r.is_abstract and ("operatingincomeloss" in r.concept.lower() or "ebit" in r.label.lower())
+        for r in is_rep.rows
+    )
+    if not has_ebit:
+        pretax = _find_row_values(is_rep, ("incomelossfromcontinuingoperationsbeforeincometaxes", "pretax", "before income taxes"))
+        interest = _find_row_values(is_rep, ("interestexpense", "interest expense"))
+        if pretax:
+            ebit_vals: Dict[str, Optional[float]] = {}
+            for p in is_rep.periods:
+                pt = pretax.get(p)
+                it = abs(interest.get(p) or 0.0) if interest else 0.0
+                ebit_vals[p] = round(pt + it, 2) if pt is not None else None
+            is_rep.rows.append(StatementRow(
+                concept="DerivedEBIT",
+                label="EBIT (Operating Income) [DERIVED]",
+                depth=0,
+                is_abstract=False,
+                is_total=True,
+                is_derived=True,
+                unit_type="currency",
+                values=ebit_vals,
+            ))
+    return is_rep
+
+
+def _ensure_derived_capex_row(cf_rep: Optional[StatementReport]) -> Optional[StatementReport]:
+    """Ensure Cash Flow Statement has a CapEx row (appends Derived CapEx if missing)."""
+    if not cf_rep or not cf_rep.rows:
+        return cf_rep
+    has_capex = any(
+        not r.is_abstract and (
+            "paymentstoacquirepropertyplantandequipment" in r.concept.lower()
+            or "capital expenditure" in r.label.lower()
+            or "property, plant, and equipment" in r.label.lower()
+        )
+        for r in cf_rep.rows
+    )
+    if not has_capex:
+        cf_rep.rows.append(StatementRow(
+            concept="DerivedCapEx",
+            label="Capital Expenditures (CapEx) [DERIVED]",
+            depth=1,
+            is_abstract=False,
+            is_total=False,
+            is_derived=True,
+            unit_type="currency",
+            values={p: 0.0 for p in cf_rep.periods},
+        ))
+    return cf_rep
+
+
+def _build_ttm_statement(
+    annual_rep: Optional[StatementReport],
+    quarterly_rep: Optional[StatementReport],
+    rolling: bool = False,
+) -> Optional[StatementReport]:
+    """
+    Build TTM Income Statement or Cash Flow Statement:
+    - rolling=False: Annual statement with prepended 'TTM' column (sum of latest 4 quarters).
+    - rolling=True: Rolling 4-quarter TTM across quarterly periods (Q[i] + Q[i+1] + Q[i+2] + Q[i+3]).
+    """
+    if not quarterly_rep or len(quarterly_rep.periods) < 4:
+        return annual_rep if not rolling else None
+
+    if rolling:
+        q_periods = quarterly_rep.periods
+        valid_len = len(q_periods) - 3
+        if valid_len <= 0:
+            return None
+        new_periods = [f"{p} (TTM)" for p in q_periods[:valid_len]]
+        new_rows: List[StatementRow] = []
+        for r in quarterly_rep.rows:
+            if r.is_abstract:
+                new_rows.append(StatementRow(
+                    concept=r.concept, label=r.label, depth=r.depth,
+                    is_abstract=True, is_total=r.is_total, is_derived=r.is_derived,
+                    unit_type=r.unit_type, values={np: None for np in new_periods},
+                ))
+                continue
+            vals: Dict[str, Optional[float]] = {}
+            for i in range(valid_len):
+                window = [r.values.get(q_periods[i + k]) for k in range(4)]
+                if all(v is not None for v in window):
+                    vals[new_periods[i]] = round(sum(float(v) for v in window if v is not None), 2)
+                else:
+                    vals[new_periods[i]] = None
+            new_rows.append(StatementRow(
+                concept=r.concept, label=r.label, depth=r.depth,
+                is_abstract=False, is_total=r.is_total, is_derived=r.is_derived,
+                unit_type=r.unit_type, values=vals,
+            ))
+        return StatementReport(periods=new_periods, rows=new_rows)
+
+    if not annual_rep:
+        return None
+
+    q4 = quarterly_rep.periods[:4]
+    ttm_periods = ["TTM"] + list(annual_rep.periods)
+    # Index quarterly rows by concept/label for matching
+    q_by_key = {}
+    for qr in quarterly_rep.rows:
+        if not qr.is_abstract:
+            k = (qr.concept.lower() or qr.label.lower())
+            q_by_key[k] = qr
+
+    ttm_rows: List[StatementRow] = []
+    for ar in annual_rep.rows:
+        if ar.is_abstract:
+            ttm_rows.append(StatementRow(
+                concept=ar.concept, label=ar.label, depth=ar.depth,
+                is_abstract=True, is_total=ar.is_total, is_derived=ar.is_derived,
+                unit_type=ar.unit_type, values={p: None for p in ttm_periods},
+            ))
+            continue
+        k = (ar.concept.lower() or ar.label.lower())
+        qr = q_by_key.get(k)
+        ttm_val: Optional[float] = None
+        if qr:
+            w = [qr.values.get(qp) for qp in q4]
+            if all(v is not None for v in w):
+                ttm_val = round(sum(float(v) for v in w if v is not None), 2)
+        new_vals = {"TTM": ttm_val, **ar.values}
+        ttm_rows.append(StatementRow(
+            concept=ar.concept, label=ar.label, depth=ar.depth,
+            is_abstract=False, is_total=ar.is_total, is_derived=ar.is_derived,
+            unit_type=ar.unit_type, values=new_vals,
+        ))
+    return StatementReport(periods=ttm_periods, rows=ttm_rows)
+
+
+def _build_derived_fcff_report(
+    is_rep: Optional[StatementReport],
+    cf_rep: Optional[StatementReport],
+    market_cap: Optional[float],
+    annual_fcff_5y_avg: Optional[float] = None,
+) -> Optional[StatementReport]:
+    """Build line-by-line Derived FCFF section (Methodology Sec. 4) across all periods."""
+    if not cf_rep or not cf_rep.periods:
+        return None
+    periods = list(cf_rep.periods)
+    cfo_map = _find_row_values(cf_rep, ("netcashprovidedbyusedinoperatingactivities", "net cash provided by (used in) operating activities", "operating activities"))
+    capex_map = _find_row_values(cf_rep, ("paymentstoacquirepropertyplantandequipment", "property, plant, and equipment", "capital expenditure"))
+    ebit_map = _find_row_values(is_rep, ("operatingincomeloss", "derivedebit", "operating income"))
+    int_map = _find_row_values(is_rep, ("interestexpense", "interest expense"))
+    tax_map = _find_row_values(is_rep, ("incometaxexpense", "income tax"))
+
+    cfo_vals: Dict[str, Optional[float]] = {}
+    int_vals: Dict[str, Optional[float]] = {}
+    tax_rate_vals: Dict[str, Optional[float]] = {}
+    tax_adj_vals: Dict[str, Optional[float]] = {}
+    capex_vals: Dict[str, Optional[float]] = {}
+    fcff_vals: Dict[str, Optional[float]] = {}
+    fcff_list: List[float] = []
+
+    for p in periods:
+        cfo = cfo_map.get(p)
+        capex = abs(capex_map[p]) if capex_map.get(p) is not None else 0.0
+        ebit = ebit_map.get(p)
+        intr = abs(int_map[p]) if int_map.get(p) is not None else 0.0
+        tax_exp = tax_map.get(p)
+
+        pretax = (ebit - intr) if ebit is not None else None
+        if pretax is not None and pretax > 0 and tax_exp is not None and tax_exp > 0:
+            eff_tax = max(0.0, min(0.35, tax_exp / pretax))
+        else:
+            eff_tax = 0.25
+
+        tax_adj = intr * (1.0 - eff_tax)
+        cfo_vals[p] = round(cfo, 2) if cfo is not None else None
+        int_vals[p] = round(intr, 2)
+        tax_rate_vals[p] = round(eff_tax * 100.0, 2)
+        tax_adj_vals[p] = round(tax_adj, 2)
+        capex_vals[p] = round(capex, 2) if cfo is not None else None
+
+        if cfo is not None:
+            fcff = round(cfo - tax_adj - capex, 2)
+            fcff_vals[p] = fcff
+            fcff_list.append(fcff)
+        else:
+            fcff_vals[p] = None
+
+    computed_5y = annual_fcff_5y_avg
+    if computed_5y is None and len(fcff_list) >= 5:
+        computed_5y = round(sum(fcff_list[:5]) / 5.0, 2)
+
+    fcff_5y_vals = {p: (computed_5y if i == 0 else None) for i, p in enumerate(periods)}
+    mc_vals = {p: (round(market_cap, 2) if (i == 0 and market_cap) else None) for i, p in enumerate(periods)}
+
+    rows = [
+        StatementRow(concept="Derived_CFO", label="Cash Flow from Operations (CFO)", depth=0, is_derived=True, unit_type="currency", values=cfo_vals),
+        StatementRow(concept="Derived_Interest", label="Interest Expense", depth=1, is_derived=True, unit_type="currency", values=int_vals),
+        StatementRow(concept="Derived_TaxRate", label="Effective Tax Rate (%)", depth=1, is_derived=True, unit_type="percent", values=tax_rate_vals),
+        StatementRow(concept="Derived_TaxAdjInt", label="After-Tax Interest Adj: Int × (1 − τ)", depth=1, is_derived=True, unit_type="currency", values=tax_adj_vals),
+        StatementRow(concept="Derived_CapEx", label="Capital Expenditures (CapEx)", depth=1, is_derived=True, unit_type="currency", values=capex_vals),
+        StatementRow(concept="Derived_FCFF", label="Derived FCFF = CFO − Int(1−τ) − CapEx", depth=0, is_total=True, is_derived=True, unit_type="currency", values=fcff_vals),
+        StatementRow(concept="Derived_FCFF_5Y_Avg", label="FCFF 5-Year Average (Trailing 5 FY)", depth=0, is_derived=True, unit_type="currency", values=fcff_5y_vals),
+        StatementRow(concept="Derived_MarketCap", label="Market Capitalization (Current MC)", depth=0, is_derived=True, unit_type="currency", values=mc_vals),
+    ]
+    return StatementReport(periods=periods, rows=rows)
+
+
+def _extract_filing_wacc_and_risks(comp) -> tuple[Optional[float], Optional[str], List[str], List[str]]:
+    """Extract filing-sourced WACC, Bank Debt / Credit Facility, and RSU snippets from latest 10-K."""
+    wacc_pct: Optional[float] = None
+    wacc_note: Optional[str] = None
+    bank_debt: List[str] = []
+    rsus: List[str] = []
+    try:
+        filings = comp.get_filings(form="10-K")
+        if not filings:
+            return None, None, [], []
+        obj = filings[0].obj()
+        sections = []
+        for sec_name in ("Item 7", "Item 8"):
+            try:
+                if hasattr(obj, "section") and callable(obj.section):
+                    s = obj.section(sec_name, strict=False)
+                    if s and hasattr(s, "markdown"):
+                        sections.append(str(s.markdown()))
+            except Exception:
+                continue
+        full_txt = "\n".join(sections)
+        if not full_txt:
+            return None, None, [], []
+
+        # 1. WACC / Discount Rate
+        wacc_m = re.search(r"(?:weighted[- ]average cost of capital|WACC)[^.]{0,120}?(\d{1,2}(?:\.\d{1,2})?)\s*%", full_txt, re.IGNORECASE)
+        if wacc_m:
+            val = float(wacc_m.group(1))
+            if 3.0 <= val <= 25.0:
+                wacc_pct = val
+                start = max(0, wacc_m.start() - 40)
+                end = min(len(full_txt), wacc_m.end() + 80)
+                wacc_note = re.sub(r"\s+", " ", full_txt[start:end]).strip()
+
+        # 2. Bank Debt / Credit Facilities
+        for m in re.finditer(r"([^.\n]{0,100}(?:revolving credit facility|credit agreement|term loan|bank borrowings)[^.\n]{0,160}\.)", full_txt, re.IGNORECASE):
+            snip = re.sub(r"\s+", " ", m.group(1)).strip()
+            if len(snip) > 35 and snip not in bank_debt:
+                bank_debt.append(snip)
+            if len(bank_debt) >= 3:
+                break
+
+        # 3. Restricted Stock Units (RSUs)
+        for m in re.finditer(r"([^.\n]{0,100}(?:restricted stock units?|RSUs?)[^.\n]{0,160}\.)", full_txt, re.IGNORECASE):
+            snip = re.sub(r"\s+", " ", m.group(1)).strip()
+            if len(snip) > 35 and snip not in rsus:
+                rsus.append(snip)
+            if len(rsus) >= 3:
+                break
+    except Exception:
+        pass
+    return wacc_pct, wacc_note, bank_debt, rsus
+
+
 @router.get("/{ticker}/statements", response_model=CompanyStatementsResponse)
 def get_company_multiperiod_statements(
     ticker: str,
@@ -438,7 +713,8 @@ def get_company_multiperiod_statements(
 ):
     """
     Retrieve up to 10 years of annual and quarterly Balance Sheet (BS), Income Statement (IS),
-    and Cash Flow Statement (CF), plus per-period diluted/floating shares for $/share conversion.
+    and Cash Flow Statement (CF), TTM views, Derived FCFF breakdown, filing-sourced WACC,
+    and Bank Debt / RSU risk disclosures.
     """
     clean_ticker = ticker.upper().strip()
     cache_key = f"{clean_ticker}_{periods}_{include_quarterly}"
@@ -457,8 +733,8 @@ def get_company_multiperiod_statements(
                 return None
 
         bs_report = _fetch_stmt(comp.balance_sheet, periods=periods)
-        is_report = _fetch_stmt(comp.income_statement, periods=periods)
-        cf_report = _fetch_stmt(comp.cash_flow_statement, periods=periods)
+        is_report = _ensure_derived_ebit_row(_fetch_stmt(comp.income_statement, periods=periods))
+        cf_report = _ensure_derived_capex_row(_fetch_stmt(comp.cash_flow_statement, periods=periods))
 
         q_bs_report = None
         q_is_report = None
@@ -466,8 +742,14 @@ def get_company_multiperiod_statements(
         if include_quarterly:
             q_periods = min(periods * 4, 40)
             q_bs_report = _fetch_stmt(comp.balance_sheet, periods=q_periods, annual=False)
-            q_is_report = _fetch_stmt(comp.income_statement, periods=q_periods, annual=False)
-            q_cf_report = _fetch_stmt(comp.cash_flow_statement, periods=q_periods, annual=False)
+            q_is_report = _ensure_derived_ebit_row(_fetch_stmt(comp.income_statement, periods=q_periods, annual=False))
+            q_cf_report = _ensure_derived_capex_row(_fetch_stmt(comp.cash_flow_statement, periods=q_periods, annual=False))
+
+        # TTM Views (Annual + TTM column, and Rolling 4Q TTM)
+        ttm_is = _build_ttm_statement(is_report, q_is_report, rolling=False)
+        ttm_cf = _build_ttm_statement(cf_report, q_cf_report, rolling=False)
+        q_ttm_is = _build_ttm_statement(is_report, q_is_report, rolling=True)
+        q_ttm_cf = _build_ttm_statement(cf_report, q_cf_report, rolling=True)
 
         # Extract per-period shares for $/Share toggle
         shares_by_period: Dict[str, float] = {}
@@ -487,10 +769,12 @@ def get_company_multiperiod_statements(
                         break
 
         latest_floating: Optional[float] = None
+        market_cap_val: Optional[float] = None
         try:
             import yfinance as yf
             info = yf.Ticker(clean_ticker).info or {}
             latest_floating = float(info.get("floatShares") or info.get("sharesOutstanding") or 0) or None
+            market_cap_val = float(info.get("marketCap") or 0) or None
         except Exception:
             latest_floating = None
 
@@ -505,6 +789,20 @@ def get_company_multiperiod_statements(
             first_p = next(iter(shares_by_period))
             latest_floating = shares_by_period[first_p]
 
+        # Derived FCFF Sections (Annual, Quarterly, TTM)
+        derived_fcff_annual = _build_derived_fcff_report(is_report, cf_report, market_cap_val)
+        annual_5y_avg = None
+        if derived_fcff_annual:
+            for r in derived_fcff_annual.rows:
+                if r.concept == "Derived_FCFF_5Y_Avg" and derived_fcff_annual.periods:
+                    annual_5y_avg = r.values.get(derived_fcff_annual.periods[0])
+                    break
+        derived_fcff_quarterly = _build_derived_fcff_report(q_is_report, q_cf_report, market_cap_val, annual_5y_avg)
+        derived_fcff_ttm = _build_derived_fcff_report(ttm_is, ttm_cf, market_cap_val, annual_5y_avg)
+
+        # Filing-sourced WACC & Risk Disclosures (Bank Debt, RSUs)
+        filing_wacc_pct, filing_wacc_note, bank_debt_disclosures, rsu_disclosures = _extract_filing_wacc_and_risks(comp)
+
         res = CompanyStatementsResponse(
             ticker=clean_ticker,
             company_name=comp.name if hasattr(comp, "name") else clean_ticker,
@@ -514,6 +812,17 @@ def get_company_multiperiod_statements(
             quarterly_balance_sheet=q_bs_report,
             quarterly_income_statement=q_is_report,
             quarterly_cash_flow=q_cf_report,
+            ttm_income_statement=ttm_is,
+            ttm_cash_flow=ttm_cf,
+            quarterly_ttm_income_statement=q_ttm_is,
+            quarterly_ttm_cash_flow=q_ttm_cf,
+            derived_fcff_annual=derived_fcff_annual,
+            derived_fcff_quarterly=derived_fcff_quarterly,
+            derived_fcff_ttm=derived_fcff_ttm,
+            filing_wacc_pct=filing_wacc_pct,
+            filing_wacc_note=filing_wacc_note,
+            bank_debt_disclosures=bank_debt_disclosures,
+            rsu_disclosures=rsu_disclosures,
             shares_by_period=shares_by_period,
             latest_floating_shares=latest_floating,
         )

@@ -117,6 +117,8 @@ export interface StatementRow {
   depth: number;
   is_abstract: boolean;
   is_total: boolean;
+  is_derived?: boolean;
+  unit_type?: 'currency' | 'percent' | 'shares' | string;
   values: Record<string, number | null>;
 }
 
@@ -134,6 +136,17 @@ export interface CompanyStatementsResponse {
   quarterly_balance_sheet?: StatementReport | null;
   quarterly_income_statement?: StatementReport | null;
   quarterly_cash_flow?: StatementReport | null;
+  ttm_income_statement?: StatementReport | null;
+  ttm_cash_flow?: StatementReport | null;
+  quarterly_ttm_income_statement?: StatementReport | null;
+  quarterly_ttm_cash_flow?: StatementReport | null;
+  derived_fcff_annual?: StatementReport | null;
+  derived_fcff_quarterly?: StatementReport | null;
+  derived_fcff_ttm?: StatementReport | null;
+  filing_wacc_pct?: number | null;
+  filing_wacc_note?: string | null;
+  bank_debt_disclosures?: string[];
+  rsu_disclosures?: string[];
   shares_by_period?: Record<string, number>;
   latest_floating_shares?: number | null;
 }

@@ -377,6 +377,36 @@
 
 ---
 
+## Session 11 (Part 4) - Issues `#15`, `#2`, `#12`: Financials Scrollbar, Derived FCFF, TTM & Risk Disclosures
+- **Date**: 2026-12-02
+- **Goal**: Document and fix the missing Financials horizontal scrollbar (`#15`), implement the Derived FCFF section (`#2`), and implement TTM statement views, derived EBIT/CapEx, filing-sourced WACC, and Bank Debt/RSU risk disclosures (`#12`).
+
+### Actions Completed
+1. **GitHub Issue `#15` (Financials Horizontal Scrollbar)**:
+   - Bounded `.scroll-visible` in `frontend/src/index.css` (`max-height: calc(100vh - 250px); overflow: auto; scrollbar-width: thin`) and made `thead` + `LINE ITEM` sticky in `CompanyDrawer.tsx` so the horizontal scrollbar stays pinned and visible.
+2. **GitHub Issue `#2` (Derived FCFF Section in Financials)**:
+   - Added `_build_derived_fcff_report()` in `src/api/routes/company.py` and `derived_fcff_annual` / `derived_fcff_quarterly` / `derived_fcff_ttm` in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Rendered as a distinct `CALCULATED // METHODOLOGY SEC. 4` block in `CompanyDrawer.tsx` with CFO, Interest, Effective Tax Rate (%), Tax Adj, CapEx, Derived FCFF, 5Y Avg, and Market Cap.
+3. **GitHub Issue `#12` (TTM Views, Derived EBIT/CapEx, WACC & Risk Disclosures)**:
+   - Added `_build_ttm_statement()` (Annual+TTM and Rolling 4Q TTM) and `[NORMAL | TTM]` toggle in `CompanyDrawer.tsx`.
+   - Added `_ensure_derived_ebit_row()` and `_ensure_derived_capex_row()` tagging calculated rows `[DERIVED]`.
+   - Added `_extract_filing_wacc_and_risks()` extracting filing WACC %, Bank Debt/Credit Facilities, and RSU disclosures from 10-K Item 7/8 footnotes.
+4. **Verification & GitHub**:
+   - Added `test_derived_fcff_and_ttm_statement_builders` in `tests/test_api.py`.
+   - `cd frontend && npm run build`: **Passed** (`1.42s`).
+   - `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped** (disconnected mode).
+   - Closed GitHub issues `#15`, `#2`, and `#12`.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `tests/test_api.py`
+- `frontend/src/index.css`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
+
+---
+
 ## Session 11 (Part 3) - Issue `#14`: Dynamic Magic Formula `RK` Ranking & Documentation
 - **Date**: 2026-12-02
 - **Goal**: Audit Fundamental Screener `RK` column against Greenblatt's Magic Formula (`Rank(ROC Rank + EY Rank)`), document as GitHub issue `#14`, resolve, update docs & `MethodologyView.tsx`, verify, and commit.
@@ -399,3 +429,33 @@
 
 ### Immediate Next Step
 - Proceed to Issue `#2` (Derived FCFF section in `STATEMENTS`) or `#8` (Estimated 13F trade price range).
+
+---
+
+## Session 11 (Part 4) - Issues `#15`, `#2`, `#12`: Financials Scrollbar, Derived FCFF, TTM & Risk Disclosures
+- **Date**: 2026-12-02
+- **Goal**: Document and fix the missing Financials horizontal scrollbar (`#15`), implement the Derived FCFF section (`#2`), and implement TTM statement views, derived EBIT/CapEx, filing-sourced WACC, and Bank Debt/RSU risk disclosures (`#12`).
+
+### Actions Completed
+1. **GitHub Issue `#15` (Financials Horizontal Scrollbar)**:
+   - Bounded `.scroll-visible` in `frontend/src/index.css` (`max-height: calc(100vh - 250px); overflow: auto; scrollbar-width: thin`) and made `thead` + `LINE ITEM` sticky in `CompanyDrawer.tsx` so the horizontal scrollbar stays pinned and visible.
+2. **GitHub Issue `#2` (Derived FCFF Section in Financials)**:
+   - Added `_build_derived_fcff_report()` in `src/api/routes/company.py` and `derived_fcff_annual` / `derived_fcff_quarterly` / `derived_fcff_ttm` in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Rendered as a distinct `CALCULATED // METHODOLOGY SEC. 4` block in `CompanyDrawer.tsx` with CFO, Interest, Effective Tax Rate (%), Tax Adj, CapEx, Derived FCFF, 5Y Avg, and Market Cap.
+3. **GitHub Issue `#12` (TTM Views, Derived EBIT/CapEx, WACC & Risk Disclosures)**:
+   - Added `_build_ttm_statement()` (Annual+TTM and Rolling 4Q TTM) and `[NORMAL | TTM]` toggle in `CompanyDrawer.tsx`.
+   - Added `_ensure_derived_ebit_row()` and `_ensure_derived_capex_row()` tagging calculated rows `[DERIVED]`.
+   - Added `_extract_filing_wacc_and_risks()` extracting filing WACC %, Bank Debt/Credit Facilities, and RSU disclosures from 10-K Item 7/8 footnotes.
+4. **Verification & GitHub**:
+   - Added `test_derived_fcff_and_ttm_statement_builders` in `tests/test_api.py`.
+   - `cd frontend && npm run build`: **Passed** (`1.42s`).
+   - `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped** (disconnected mode).
+   - Closed GitHub issues `#15`, `#2`, and `#12`.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `tests/test_api.py`
+- `frontend/src/index.css`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).

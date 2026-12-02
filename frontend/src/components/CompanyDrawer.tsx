@@ -139,6 +139,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
   const [showFullNumbers, setShowFullNumbers] = useState<boolean>(false);
   const [perShareMode, setPerShareMode] = useState<boolean>(false);
   const [statementViewMode, setStatementViewMode] = useState<'ANNUAL' | 'QUARTERLY'>('ANNUAL');
+  const [statementCadenceMode, setStatementCadenceMode] = useState<'NORMAL' | 'TTM'>('NORMAL');
 
   // Seasonality & Non-Recurring State
   const [seasonalityData, setSeasonalityData] = useState<SeasonalityResponse | null>(null);
@@ -537,19 +538,34 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
     return f.form === filingFilter;
   });
 
-  // Current Statement Table to show (Annual 10Y vs Quarterly)
+  // Current Statement Table to show (Annual 10Y vs Quarterly, Normal vs TTM)
   const currentStatementReport: StatementReport | null | undefined =
     statementViewMode === 'ANNUAL'
       ? activeStatementTab === 'IS'
-        ? statements?.income_statement
+        ? statementCadenceMode === 'TTM'
+          ? statements?.ttm_income_statement || statements?.income_statement
+          : statements?.income_statement
         : activeStatementTab === 'BS'
         ? statements?.balance_sheet
+        : statementCadenceMode === 'TTM'
+        ? statements?.ttm_cash_flow || statements?.cash_flow
         : statements?.cash_flow
       : activeStatementTab === 'IS'
-      ? statements?.quarterly_income_statement
+      ? statementCadenceMode === 'TTM'
+        ? statements?.quarterly_ttm_income_statement || statements?.quarterly_income_statement
+        : statements?.quarterly_income_statement
       : activeStatementTab === 'BS'
       ? statements?.quarterly_balance_sheet
+      : statementCadenceMode === 'TTM'
+      ? statements?.quarterly_ttm_cash_flow || statements?.quarterly_cash_flow
       : statements?.quarterly_cash_flow;
+
+  const currentDerivedFcff: StatementReport | null | undefined =
+    statementViewMode === 'ANNUAL'
+      ? statementCadenceMode === 'TTM'
+        ? statements?.derived_fcff_ttm || statements?.derived_fcff_annual
+        : statements?.derived_fcff_annual
+      : statements?.derived_fcff_quarterly;
 
   return (
     <div
@@ -1241,6 +1257,32 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                   </button>
                 </div>
 
+                {/* Cadence Options (Normal vs TTM for IS & CF) */}
+                {activeStatementTab !== 'BS' && (
+                  <div className="flex items-center rounded border border-terminal-border overflow-hidden text-[10px]" title="Choose Normal period figures or Trailing Twelve Months (TTM) for Income Statement & Cash Flow">
+                    <button
+                      onClick={() => setStatementCadenceMode('NORMAL')}
+                      className={`px-2 py-1 font-bold transition-colors ${
+                        statementCadenceMode === 'NORMAL'
+                          ? 'bg-terminal-cyan text-terminal-bg'
+                          : 'bg-terminal-bg text-terminal-muted hover:text-terminal-text'
+                      }`}
+                    >
+                      NORMAL
+                    </button>
+                    <button
+                      onClick={() => setStatementCadenceMode('TTM')}
+                      className={`px-2 py-1 font-bold border-l border-terminal-border transition-colors ${
+                        statementCadenceMode === 'TTM'
+                          ? 'bg-purple-500 text-white'
+                          : 'bg-terminal-bg text-terminal-muted hover:text-terminal-text'
+                      }`}
+                    >
+                      TTM
+                    </button>
+                  </div>
+                )}
+
                 {/* Unit Options */}
                 <div className="flex items-center rounded border border-terminal-border overflow-hidden text-[10px]" title="Choose Total Dollars or Per-Share ($/Share)">
                   <button
@@ -1301,21 +1343,147 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                 No multi-period {activeStatementTab} statements found for {ticker} in repository.
               </div>
             ) : (
-              <div className="border border-terminal-border rounded bg-terminal-card overflow-hidden">
-                <div className="scroll-visible">
-                  <table className="min-w-[800px] w-full text-[11px] tabular-numbers border-collapse">
-                    <thead>
-                      <tr className="bg-terminal-bg border-b border-terminal-border text-terminal-muted">
-                        <th className="sticky left-0 z-20 bg-terminal-bg py-1.5 px-3 text-left font-bold w-[250px] min-w-[220px] max-w-[250px] border-r border-terminal-border">
-                          LINE ITEM (US-GAAP)
-                        </th>
-                        {currentStatementReport.periods.map((period) => (
-                          <th key={period} className="py-1.5 px-3 text-right font-bold whitespace-nowrap">
-                            {period}
+              <div className="space-y-3">
+                {/* Derived FCFF Section (Issue #2 — Visually Distinct Calculated Block) */}
+                {currentDerivedFcff && currentDerivedFcff.rows.length > 0 && (
+                  <div className="border border-amber-600/50 rounded bg-amber-950/10 overflow-hidden">
+                    <div className="px-3 py-1.5 bg-amber-950/30 border-b border-amber-600/40 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                      <div className="flex items-center gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/50 font-bold text-[9.5px]">
+                          CALCULATED // METHODOLOGY SEC. 4
+                        </span>
+                        <span className="font-bold text-amber-200">
+                          DERIVED FREE CASH FLOW TO THE FIRM (FCFF)
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-amber-300/80">
+                        Calculated figures — distinct from reported SEC filing rows
+                      </span>
+                    </div>
+                    <div className="scroll-visible" style={{ maxHeight: '280px' }}>
+                      <table className="min-w-[800px] w-full text-[11px] tabular-numbers border-collapse">
+                        <thead className="sticky top-0 z-30 bg-terminal-bg">
+                          <tr className="border-b border-amber-600/40 text-amber-300/90">
+                            <th className="sticky left-0 top-0 z-40 bg-terminal-bg py-1 px-3 text-left font-bold w-[250px] min-w-[220px] max-w-[250px] border-r border-amber-600/40">
+                              DERIVED COMPONENT
+                            </th>
+                            {currentDerivedFcff.periods.map((period) => (
+                              <th key={period} className="py-1 px-3 text-right font-bold whitespace-nowrap">
+                                {period}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-amber-700/20">
+                          {currentDerivedFcff.rows.map((row, idx) => (
+                            <tr key={idx} className={row.is_total ? 'bg-amber-950/25 font-bold' : 'hover:bg-amber-950/15'}>
+                              <td
+                                className="sticky left-0 z-10 bg-terminal-panel py-1 px-3 text-left truncate max-w-[250px] border-r border-amber-600/30 text-amber-200"
+                                style={{ paddingLeft: `${12 + row.depth * 12}px` }}
+                                title={row.label}
+                              >
+                                {row.label}
+                              </td>
+                              {currentDerivedFcff.periods.map((period, pIdx) => {
+                                const rawVal = row.values[period];
+                                let displayStr = '—';
+                                if (rawVal != null) {
+                                  if (row.unit_type === 'percent') {
+                                    displayStr = `${rawVal.toFixed(1)}%`;
+                                  } else if (perShareMode) {
+                                    const periodShares =
+                                      (pIdx === 0 && statements?.latest_floating_shares) ||
+                                      statements?.shares_by_period?.[period.replace(' (TTM)', '')] ||
+                                      statements?.latest_floating_shares ||
+                                      data?.shares_outstanding ||
+                                      null;
+                                    const v = periodShares && periodShares > 0 ? rawVal / periodShares : null;
+                                    if (v != null) {
+                                      displayStr = v < 0 ? `-$${Math.abs(v).toFixed(2)}` : `$${v.toFixed(2)}`;
+                                    }
+                                  } else {
+                                    displayStr = showFullNumbers ? formatCurrencyFull(rawVal) : formatCurrencyCompact(rawVal);
+                                  }
+                                }
+                                return (
+                                  <td
+                                    key={period}
+                                    className={`py-1 px-3 text-right whitespace-nowrap ${
+                                      row.is_total ? 'text-amber-300 font-bold' : 'text-amber-100/80'
+                                    }`}
+                                  >
+                                    {displayStr}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* Filing-Sourced WACC & Risk Disclosures (Bank Debt, RSUs) — Issue #12 */}
+                {(statements?.filing_wacc_pct != null ||
+                  (statements?.bank_debt_disclosures && statements.bank_debt_disclosures.length > 0) ||
+                  (statements?.rsu_disclosures && statements.rsu_disclosures.length > 0)) && (
+                  <div className="border border-purple-500/40 rounded bg-purple-950/10 p-3 space-y-2 text-[10.5px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-purple-500/30 pb-1">
+                      <span className="font-bold text-purple-300">
+                        FILING-SOURCED WACC &amp; RISK DISCLOSURES (10-K FOOTNOTES — NON-STATEMENT)
+                      </span>
+                      {statements?.filing_wacc_pct != null && (
+                        <span className="px-2 py-0.5 rounded bg-purple-950/60 border border-purple-500/50 text-purple-200 font-bold">
+                          FILING WACC: {statements.filing_wacc_pct.toFixed(2)}%
+                        </span>
+                      )}
+                    </div>
+                    {statements?.filing_wacc_note && (
+                      <div className="text-terminal-muted">
+                        <span className="text-purple-300 font-semibold">WACC Source: </span>
+                        {statements.filing_wacc_note}
+                      </div>
+                    )}
+                    {statements?.bank_debt_disclosures && statements.bank_debt_disclosures.length > 0 && (
+                      <div>
+                        <div className="text-rose-300 font-bold mb-0.5">BANK DEBT &amp; CREDIT FACILITIES:</div>
+                        <ul className="list-disc list-inside space-y-0.5 text-terminal-muted">
+                          {statements.bank_debt_disclosures.map((d, i) => (
+                            <li key={i}>{d}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {statements?.rsu_disclosures && statements.rsu_disclosures.length > 0 && (
+                      <div>
+                        <div className="text-amber-300 font-bold mb-0.5">RESTRICTED STOCK UNITS (RSUs):</div>
+                        <ul className="list-disc list-inside space-y-0.5 text-terminal-muted">
+                          {statements.rsu_disclosures.map((d, i) => (
+                            <li key={i}>{d}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Reported Financial Statement Table (Issue #15 visible scrollbar + sticky header/column) */}
+                <div className="border border-terminal-border rounded bg-terminal-card overflow-hidden">
+                  <div className="scroll-visible">
+                    <table className="min-w-[800px] w-full text-[11px] tabular-numbers border-collapse">
+                      <thead className="sticky top-0 z-30 bg-terminal-bg">
+                        <tr className="bg-terminal-bg border-b border-terminal-border text-terminal-muted">
+                          <th className="sticky left-0 top-0 z-40 bg-terminal-bg py-1.5 px-3 text-left font-bold w-[250px] min-w-[220px] max-w-[250px] border-r border-terminal-border">
+                            LINE ITEM (US-GAAP)
                           </th>
-                        ))}
-                      </tr>
-                    </thead>
+                          {currentStatementReport.periods.map((period) => (
+                            <th key={period} className="py-1.5 px-3 text-right font-bold whitespace-nowrap">
+                              {period}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
                     <tbody className="divide-y divide-terminal-border/20">
                       {currentStatementReport.rows.map((row, idx) => {
                         const indentPx = Math.min(row.depth * 14, 48);
@@ -1400,6 +1568,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                     </tbody>
                   </table>
                 </div>
+              </div>
               </div>
             )}
           </div>

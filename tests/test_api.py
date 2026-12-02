@@ -237,3 +237,50 @@ def test_screener_magic_formula_rank_preserved_across_sorts():
         assert it["rank"] == it["magic_formula_rank"]
         if it["ticker"] in ranks_by_ticker:
             assert it["magic_formula_rank"] == ranks_by_ticker[it["ticker"]]
+
+
+def test_derived_fcff_and_ttm_statement_builders():
+    """Verify Issue #2 (Derived FCFF section) & Issue #12 (TTM, Derived EBIT/CapEx)."""
+    from src.api.routes.company import (
+        _build_ttm_statement,
+        _build_derived_fcff_report,
+        _ensure_derived_ebit_row,
+        _ensure_derived_capex_row,
+    )
+    from src.api.schemas.company import StatementReport, StatementRow
+
+    q_is = StatementReport(
+        periods=["Q4 2025", "Q3 2025", "Q2 2025", "Q1 2025", "Q4 2024"],
+        rows=[
+            StatementRow(concept="Revenues", label="Revenues", values={"Q4 2025": 100, "Q3 2025": 90, "Q2 2025": 80, "Q1 2025": 70, "Q4 2024": 60}),
+            StatementRow(concept="IncomeLossFromContinuingOperationsBeforeIncomeTaxes", label="Pretax", values={"Q4 2025": 25, "Q3 2025": 20, "Q2 2025": 15, "Q1 2025": 10, "Q4 2024": 10}),
+            StatementRow(concept="InterestExpense", label="Interest Expense", values={"Q4 2025": 2, "Q3 2025": 2, "Q2 2025": 2, "Q1 2025": 2, "Q4 2024": 2}),
+            StatementRow(concept="IncomeTaxExpenseBenefit", label="Income Tax", values={"Q4 2025": 5, "Q3 2025": 4, "Q2 2025": 3, "Q1 2025": 2, "Q4 2024": 2}),
+        ],
+    )
+    q_is = _ensure_derived_ebit_row(q_is)
+    assert any(r.concept == "DerivedEBIT" and r.is_derived for r in q_is.rows)
+
+    a_is = StatementReport(
+        periods=["FY 2024", "FY 2023"],
+        rows=[StatementRow(concept="Revenues", label="Revenues", values={"FY 2024": 300, "FY 2023": 250})],
+    )
+    ttm_is = _build_ttm_statement(a_is, q_is, rolling=False)
+    assert ttm_is.periods[0] == "TTM"
+    assert ttm_is.rows[0].values["TTM"] == 340.0
+
+    roll_is = _build_ttm_statement(a_is, q_is, rolling=True)
+    assert roll_is.periods == ["Q4 2025 (TTM)", "Q3 2025 (TTM)"]
+    assert roll_is.rows[0].values["Q4 2025 (TTM)"] == 340.0
+
+    cf = StatementReport(
+        periods=["FY 2024"],
+        rows=[StatementRow(concept="NetCashProvidedByUsedInOperatingActivities", label="CFO", values={"FY 2024": 100})],
+    )
+    cf = _ensure_derived_capex_row(cf)
+    assert any(r.concept == "DerivedCapEx" and r.is_derived for r in cf.rows)
+
+    fcff_rep = _build_derived_fcff_report(a_is, cf, market_cap=1000.0)
+    assert fcff_rep is not None
+    fcff_row = next(r for r in fcff_rep.rows if r.concept == "Derived_FCFF")
+    assert fcff_row.values["FY 2024"] == 100.0

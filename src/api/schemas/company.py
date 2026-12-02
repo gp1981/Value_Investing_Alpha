@@ -93,6 +93,8 @@ class StatementRow(BaseModel):
     depth: int = Field(default=0, description="Hierarchy indentation depth level")
     is_abstract: bool = Field(default=False, description="Whether line is a section header")
     is_total: bool = Field(default=False, description="Whether line is a subtotal or grand total")
+    is_derived: bool = Field(default=False, description="Whether line is calculated/derived rather than directly reported")
+    unit_type: str = Field(default="currency", description="Value unit type: currency, percent, or shares")
     values: Dict[str, Optional[float]] = Field(default_factory=dict, description="Values mapped per fiscal period column (e.g. FY 2026)")
 
 class StatementReport(BaseModel):
@@ -101,7 +103,7 @@ class StatementReport(BaseModel):
     rows: List[StatementRow] = Field(default_factory=list, description="Ordered statement line items")
 
 class CompanyStatementsResponse(BaseModel):
-    """Complete multi-period financial statements (BS, IS, CF) up to 10Y annual + quarterly + per-share shares."""
+    """Complete multi-period financial statements (BS, IS, CF) up to 10Y annual + quarterly + TTM + derived FCFF + risk disclosures."""
     ticker: str = Field(..., description="Ticker symbol")
     company_name: str = Field(..., description="Reporting entity name")
     balance_sheet: Optional[StatementReport] = Field(default=None, description="Multi-period Annual Balance Sheet")
@@ -110,6 +112,17 @@ class CompanyStatementsResponse(BaseModel):
     quarterly_balance_sheet: Optional[StatementReport] = Field(default=None, description="Quarterly Balance Sheet")
     quarterly_income_statement: Optional[StatementReport] = Field(default=None, description="Quarterly Income Statement")
     quarterly_cash_flow: Optional[StatementReport] = Field(default=None, description="Quarterly Cash Flow Statement")
+    ttm_income_statement: Optional[StatementReport] = Field(default=None, description="Annual Income Statement with prepended TTM column")
+    ttm_cash_flow: Optional[StatementReport] = Field(default=None, description="Annual Cash Flow Statement with prepended TTM column")
+    quarterly_ttm_income_statement: Optional[StatementReport] = Field(default=None, description="Rolling 4-quarter TTM Income Statement")
+    quarterly_ttm_cash_flow: Optional[StatementReport] = Field(default=None, description="Rolling 4-quarter TTM Cash Flow Statement")
+    derived_fcff_annual: Optional[StatementReport] = Field(default=None, description="Derived FCFF breakdown (Annual)")
+    derived_fcff_quarterly: Optional[StatementReport] = Field(default=None, description="Derived FCFF breakdown (Quarterly)")
+    derived_fcff_ttm: Optional[StatementReport] = Field(default=None, description="Derived FCFF breakdown (Annual + TTM)")
+    filing_wacc_pct: Optional[float] = Field(default=None, description="Filing-disclosed WACC / discount rate (%) if found in 10-K/10-Q")
+    filing_wacc_note: Optional[str] = Field(default=None, description="Source excerpt for filing WACC")
+    bank_debt_disclosures: List[str] = Field(default_factory=list, description="Bank debt / revolving credit facility excerpts from filings")
+    rsu_disclosures: List[str] = Field(default_factory=list, description="Restricted Stock Units (RSUs) excerpts from filings")
     shares_by_period: Dict[str, float] = Field(default_factory=dict, description="Diluted/floating shares per period for $/share toggle")
     latest_floating_shares: Optional[float] = Field(default=None, description="Latest floating/diluted shares for TTM $/share")
 
