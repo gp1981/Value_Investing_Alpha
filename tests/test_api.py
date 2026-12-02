@@ -284,3 +284,17 @@ def test_derived_fcff_and_ttm_statement_builders():
     assert fcff_rep is not None
     fcff_row = next(r for r in fcff_rep.rows if r.concept == "Derived_FCFF")
     assert fcff_row.values["FY 2024"] == 100.0
+
+    # Verify rolling 5-year FCFF average computes for every period with 5 trailing years (oldest 4 = None)
+    many_periods = [f"FY {y}" for y in range(2025, 2017, -1)]  # 8 years
+    many_is = StatementReport(periods=many_periods, rows=[])
+    many_cf = StatementReport(
+        periods=many_periods,
+        rows=[StatementRow(concept="NetCashProvidedByUsedInOperatingActivities", label="CFO", values={p: 100.0 for p in many_periods})],
+    )
+    many_fcff = _build_derived_fcff_report(many_is, many_cf, market_cap=1000.0)
+    avg_row = next(r for r in many_fcff.rows if r.concept == "Derived_FCFF_5Y_Avg")
+    for p in many_periods[:4]:
+        assert avg_row.values[p] == 100.0
+    for p in many_periods[4:]:
+        assert avg_row.values[p] is None

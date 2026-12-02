@@ -630,11 +630,21 @@ def _build_derived_fcff_report(
         else:
             fcff_vals[p] = None
 
-    computed_5y = annual_fcff_5y_avg
-    if computed_5y is None and len(fcff_list) >= 5:
-        computed_5y = round(sum(fcff_list[:5]) / 5.0, 2)
-
-    fcff_5y_vals = {p: (computed_5y if i == 0 else None) for i, p in enumerate(periods)}
+    fcff_5y_vals: Dict[str, Optional[float]] = {}
+    is_quarterly = any(str(p).startswith("Q") for p in periods)
+    window_n = 20 if is_quarterly else 5
+    for i, p in enumerate(periods):
+        if i == 0 and annual_fcff_5y_avg is not None:
+            fcff_5y_vals[p] = annual_fcff_5y_avg
+            continue
+        window_periods = periods[i : i + window_n]
+        if len(window_periods) == window_n:
+            w_vals = [fcff_vals.get(wp) for wp in window_periods]
+            if all(v is not None for v in w_vals):
+                avg_v = sum(float(v) for v in w_vals if v is not None) / window_n
+                fcff_5y_vals[p] = round(avg_v * 4.0, 2) if is_quarterly else round(avg_v, 2)
+                continue
+        fcff_5y_vals[p] = None
     mc_vals = {p: (round(market_cap, 2) if (i == 0 and market_cap) else None) for i, p in enumerate(periods)}
 
     rows = [
@@ -684,17 +694,19 @@ def _extract_filing_wacc_and_risks(comp) -> tuple[Optional[float], Optional[str]
                 end = min(len(full_txt), wacc_m.end() + 80)
                 wacc_note = re.sub(r"\s+", " ", full_txt[start:end]).strip()
 
-        # 2. Bank Debt / Credit Facilities
-        for m in re.finditer(r"([^.\n]{0,100}(?:revolving credit facility|credit agreement|term loan|bank borrowings)[^.\n]{0,160}\.)", full_txt, re.IGNORECASE):
-            snip = re.sub(r"\s+", " ", m.group(1)).strip()
+        # 2. Bank Debt / Credit Facilities (clean markdown/pipes)
+        for m in re.finditer(r"([^.\n|]{0,100}(?:revolving credit facility|credit agreement|term loan|bank borrowings)[^.\n|]{0,160}\.)", full_txt, re.IGNORECASE):
+            snip = re.sub(r"[*_`#|>]+", " ", m.group(1))
+            snip = re.sub(r"\s+", " ", snip).strip()
             if len(snip) > 35 and snip not in bank_debt:
                 bank_debt.append(snip)
             if len(bank_debt) >= 3:
                 break
 
-        # 3. Restricted Stock Units (RSUs)
-        for m in re.finditer(r"([^.\n]{0,100}(?:restricted stock units?|RSUs?)[^.\n]{0,160}\.)", full_txt, re.IGNORECASE):
-            snip = re.sub(r"\s+", " ", m.group(1)).strip()
+        # 3. Restricted Stock Units (RSUs) (clean markdown/pipes)
+        for m in re.finditer(r"([^.\n|]{0,100}(?:restricted stock units?|RSUs?)[^.\n|]{0,160}\.)", full_txt, re.IGNORECASE):
+            snip = re.sub(r"[*_`#|>]+", " ", m.group(1))
+            snip = re.sub(r"\s+", " ", snip).strip()
             if len(snip) > 35 and snip not in rsus:
                 rsus.append(snip)
             if len(rsus) >= 3:

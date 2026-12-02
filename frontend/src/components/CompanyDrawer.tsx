@@ -1344,8 +1344,8 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
               </div>
             ) : (
               <div className="space-y-3">
-                {/* Derived FCFF Section (Issue #2 — Visually Distinct Calculated Block) */}
-                {currentDerivedFcff && currentDerivedFcff.rows.length > 0 && (
+                {/* Derived FCFF Section (Issue #2 — Cash Flow tab only, Visually Distinct Calculated Block) */}
+                {activeStatementTab === 'CF' && currentDerivedFcff && currentDerivedFcff.rows.length > 0 && (
                   <div className="border border-amber-600/50 rounded bg-amber-950/10 overflow-hidden">
                     <div className="px-3 py-1.5 bg-amber-950/30 border-b border-amber-600/40 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
                       <div className="flex items-center gap-2">

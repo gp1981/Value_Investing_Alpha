@@ -40,10 +40,11 @@
   background-color: #171d26 !important;
 }
 
-/* Force visible horizontal + vertical scrollbar pinned to statement viewport */
+/* Always-visible horizontal + bounded vertical scrollbar pinned inside viewport */
 .scroll-visible {
-  overflow: auto;
-  max-height: calc(100vh - 250px);
+  overflow-x: scroll;
+  overflow-y: auto;
+  max-height: 46vh;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: #484f58 #0d1117;

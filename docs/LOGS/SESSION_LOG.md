@@ -407,6 +407,30 @@
 
 ---
 
+## Session 11 (Part 5) - Financials Polish: Cash-Flow-Only Derived FCFF, Rolling 5Y FCFF Avg & Always-Visible Scrollbar
+- **Date**: 2026-12-02
+- **Goal**: Restrict the Derived FCFF table to the `CASH FLOW` sub-tab, sanitize 10-K footnote disclosure formatting, pin an always-visible horizontal scrollbar (`overflow-x: scroll; max-height: 46vh`) for long statements like `SND`, and compute rolling 5-year FCFF averages across every eligible period.
+
+### Actions Completed
+1. **Cash-Flow-Only Derived FCFF & Footnote Sanitization**:
+   - Restricted `currentDerivedFcff` rendering in `frontend/src/components/CompanyDrawer.tsx` to `activeStatementTab === 'CF'`.
+   - Stripped stray Markdown/table pipe characters (`[*_`#|>]+`) from Bank Debt and RSU excerpts in `_extract_filing_wacc_and_risks()` (`src/api/routes/company.py`).
+2. **Always-Visible Horizontal Scrollbar**:
+   - Updated `.scroll-visible` in `frontend/src/index.css` to `overflow-x: scroll; overflow-y: auto; max-height: 46vh` so the horizontal scrollbar remains pinned inside the viewport even on tall Cash Flow statements (`SND`).
+3. **Rolling 5-Year FCFF Average Across All Eligible Periods**:
+   - Updated `_build_derived_fcff_report()` in `src/api/routes/company.py` to compute the trailing 5-year arithmetic mean (or 20-quarter annualized mean for Quarterly) for every column that has 5 full trailing years (`SND`: `FY 2025`–`FY 2022` populated, `FY 2021`–`FY 2016` = `None`).
+4. **Verification**:
+   - `cd frontend && npm run build`: **Passed** (`1.19s`).
+   - `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped** (disconnected mode).
+
+### Files Touched
+- `src/api/routes/company.py`, `tests/test_api.py`, `frontend/src/index.css`, `frontend/src/components/CompanyDrawer.tsx`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
+
+---
+
 ## Session 11 (Part 3) - Issue `#14`: Dynamic Magic Formula `RK` Ranking & Documentation
 - **Date**: 2026-12-02
 - **Goal**: Audit Fundamental Screener `RK` column against Greenblatt's Magic Formula (`Rank(ROC Rank + EY Rank)`), document as GitHub issue `#14`, resolve, update docs & `MethodologyView.tsx`, verify, and commit.
@@ -456,6 +480,30 @@
 - `src/api/routes/company.py`, `src/api/schemas/company.py`, `tests/test_api.py`
 - `frontend/src/index.css`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
 - `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
+
+---
+
+## Session 11 (Part 5) - Financials Polish: Cash-Flow-Only Derived FCFF, Rolling 5Y FCFF Avg & Always-Visible Scrollbar
+- **Date**: 2026-12-02
+- **Goal**: Restrict the Derived FCFF table to the `CASH FLOW` sub-tab, sanitize 10-K footnote disclosure formatting, pin an always-visible horizontal scrollbar (`overflow-x: scroll; max-height: 46vh`) for long statements like `SND`, and compute rolling 5-year FCFF averages across every eligible period.
+
+### Actions Completed
+1. **Cash-Flow-Only Derived FCFF & Footnote Sanitization**:
+   - Restricted `currentDerivedFcff` rendering in `frontend/src/components/CompanyDrawer.tsx` to `activeStatementTab === 'CF'`.
+   - Stripped stray Markdown/table pipe characters (`[*_`#|>]+`) from Bank Debt and RSU excerpts in `_extract_filing_wacc_and_risks()` (`src/api/routes/company.py`).
+2. **Always-Visible Horizontal Scrollbar**:
+   - Updated `.scroll-visible` in `frontend/src/index.css` to `overflow-x: scroll; overflow-y: auto; max-height: 46vh` so the horizontal scrollbar remains pinned inside the viewport even on tall Cash Flow statements (`SND`).
+3. **Rolling 5-Year FCFF Average Across All Eligible Periods**:
+   - Updated `_build_derived_fcff_report()` in `src/api/routes/company.py` to compute the trailing 5-year arithmetic mean (or 20-quarter annualized mean for Quarterly) for every column that has 5 full trailing years (`SND`: `FY 2025`–`FY 2022` populated, `FY 2021`–`FY 2016` = `None`).
+4. **Verification**:
+   - `cd frontend && npm run build`: **Passed** (`1.19s`).
+   - `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped** (disconnected mode).
+
+### Files Touched
+- `src/api/routes/company.py`, `tests/test_api.py`, `frontend/src/index.css`, `frontend/src/components/CompanyDrawer.tsx`, `docs/LOGS/SESSION_LOG.md`
 
 ### Immediate Next Step
 - Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
