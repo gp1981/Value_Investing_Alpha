@@ -1391,9 +1391,10 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                                   if (row.unit_type === 'percent') {
                                     displayStr = `${rawVal.toFixed(1)}%`;
                                   } else if (perShareMode) {
+                                    const cleanP = period.replace(' (TTM)', '');
                                     const periodShares =
-                                      (pIdx === 0 && statements?.latest_floating_shares) ||
-                                      statements?.shares_by_period?.[period.replace(' (TTM)', '')] ||
+                                      (period === 'TTM' ? statements?.latest_floating_shares : undefined) ||
+                                      statements?.shares_by_period?.[cleanP] ||
                                       statements?.latest_floating_shares ||
                                       data?.shares_outstanding ||
                                       null;
@@ -1536,9 +1537,10 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                                   } else if (isShareCount) {
                                     displayStr = formatCurrencyCompact(rawVal).replace('$', '') + ' sh';
                                   } else {
+                                    const cleanP = period.replace(' (TTM)', '');
                                     const periodShares =
-                                      (pIdx === 0 && statements?.latest_floating_shares) ||
-                                      statements?.shares_by_period?.[period] ||
+                                      (period === 'TTM' ? statements?.latest_floating_shares : undefined) ||
+                                      statements?.shares_by_period?.[cleanP] ||
                                       statements?.latest_floating_shares ||
                                       data?.shares_outstanding ||
                                       null;

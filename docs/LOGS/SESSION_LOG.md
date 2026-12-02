@@ -407,6 +407,28 @@
 
 ---
 
+## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
+- **Date**: 2026-12-02
+- **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
+
+### Actions Completed
+1. **Root Cause Fixed (`src/api/routes/company.py`)**:
+   - `shares_by_period` extraction previously matched `EarningsPerShareDiluted` (`"diluted"` + `"share"` in label) before `WeightedAverageNumberOfDilutedSharesOutstanding`, causing `AAPL` (`8.98` -> `8.98M`) and `SND` (`0.03` -> `30k`) to divide by wrong share counts.
+   - Replaced with prioritized exact share-count concept matching (`CommonStockSharesOutstanding`, `EntityCommonStockSharesOutstanding`, `WeightedAverageNumberOfDilutedSharesOutstanding`, `WeightedAverageNumberOfSharesOutstandingBasic`), explicitly excluding `pershare` / `earningspershare` / `dividend` concepts, plus `FY YYYY` → `Q4 YYYY` backfill.
+2. **Frontend Lookup Fixed (`frontend/src/components/CompanyDrawer.tsx`)**:
+   - Updated `$/Share` lookup to use `shares_by_period[cleanPeriod]` for all annual and quarterly fiscal periods, reserving `latest_floating_shares` strictly for `TTM` (or missing fallback).
+3. **Verification**:
+   - Verified `AAPL` (`14.72B`–`16.86B` shares, `0` missing annual/quarterly) and `SND` (`39.05M`–`42.41M` shares, `0` missing annual/quarterly).
+   - `cd frontend && npm run build`: **Passed** (`1.25s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `frontend/src/components/CompanyDrawer.tsx`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
+
+---
+
 ## Session 11 (Part 5) - Financials Polish: Cash-Flow-Only Derived FCFF, Rolling 5Y FCFF Avg & Always-Visible Scrollbar
 - **Date**: 2026-12-02
 - **Goal**: Restrict the Derived FCFF table to the `CASH FLOW` sub-tab, sanitize 10-K footnote disclosure formatting, pin an always-visible horizontal scrollbar (`overflow-x: scroll; max-height: 46vh`) for long statements like `SND`, and compute rolling 5-year FCFF averages across every eligible period.
@@ -425,6 +447,28 @@
 
 ### Files Touched
 - `src/api/routes/company.py`, `tests/test_api.py`, `frontend/src/index.css`, `frontend/src/components/CompanyDrawer.tsx`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
+
+---
+
+## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
+- **Date**: 2026-12-02
+- **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
+
+### Actions Completed
+1. **Root Cause Fixed (`src/api/routes/company.py`)**:
+   - `shares_by_period` extraction previously matched `EarningsPerShareDiluted` (`"diluted"` + `"share"` in label) before `WeightedAverageNumberOfDilutedSharesOutstanding`, causing `AAPL` (`8.98` -> `8.98M`) and `SND` (`0.03` -> `30k`) to divide by wrong share counts.
+   - Replaced with prioritized exact share-count concept matching (`CommonStockSharesOutstanding`, `EntityCommonStockSharesOutstanding`, `WeightedAverageNumberOfDilutedSharesOutstanding`, `WeightedAverageNumberOfSharesOutstandingBasic`), explicitly excluding `pershare` / `earningspershare` / `dividend` concepts, plus `FY YYYY` → `Q4 YYYY` backfill.
+2. **Frontend Lookup Fixed (`frontend/src/components/CompanyDrawer.tsx`)**:
+   - Updated `$/Share` lookup to use `shares_by_period[cleanPeriod]` for all annual and quarterly fiscal periods, reserving `latest_floating_shares` strictly for `TTM` (or missing fallback).
+3. **Verification**:
+   - Verified `AAPL` (`14.72B`–`16.86B` shares, `0` missing annual/quarterly) and `SND` (`39.05M`–`42.41M` shares, `0` missing annual/quarterly).
+   - `cd frontend && npm run build`: **Passed** (`1.25s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `frontend/src/components/CompanyDrawer.tsx`, `docs/LOGS/SESSION_LOG.md`
 
 ### Immediate Next Step
 - Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
@@ -486,6 +530,28 @@
 
 ---
 
+## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
+- **Date**: 2026-12-02
+- **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
+
+### Actions Completed
+1. **Root Cause Fixed (`src/api/routes/company.py`)**:
+   - `shares_by_period` extraction previously matched `EarningsPerShareDiluted` (`"diluted"` + `"share"` in label) before `WeightedAverageNumberOfDilutedSharesOutstanding`, causing `AAPL` (`8.98` -> `8.98M`) and `SND` (`0.03` -> `30k`) to divide by wrong share counts.
+   - Replaced with prioritized exact share-count concept matching (`CommonStockSharesOutstanding`, `EntityCommonStockSharesOutstanding`, `WeightedAverageNumberOfDilutedSharesOutstanding`, `WeightedAverageNumberOfSharesOutstandingBasic`), explicitly excluding `pershare` / `earningspershare` / `dividend` concepts, plus `FY YYYY` → `Q4 YYYY` backfill.
+2. **Frontend Lookup Fixed (`frontend/src/components/CompanyDrawer.tsx`)**:
+   - Updated `$/Share` lookup to use `shares_by_period[cleanPeriod]` for all annual and quarterly fiscal periods, reserving `latest_floating_shares` strictly for `TTM` (or missing fallback).
+3. **Verification**:
+   - Verified `AAPL` (`14.72B`–`16.86B` shares, `0` missing annual/quarterly) and `SND` (`39.05M`–`42.41M` shares, `0` missing annual/quarterly).
+   - `cd frontend && npm run build`: **Passed** (`1.25s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `frontend/src/components/CompanyDrawer.tsx`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
+
+---
+
 ## Session 11 (Part 5) - Financials Polish: Cash-Flow-Only Derived FCFF, Rolling 5Y FCFF Avg & Always-Visible Scrollbar
 - **Date**: 2026-12-02
 - **Goal**: Restrict the Derived FCFF table to the `CASH FLOW` sub-tab, sanitize 10-K footnote disclosure formatting, pin an always-visible horizontal scrollbar (`overflow-x: scroll; max-height: 46vh`) for long statements like `SND`, and compute rolling 5-year FCFF averages across every eligible period.
@@ -504,6 +570,28 @@
 
 ### Files Touched
 - `src/api/routes/company.py`, `tests/test_api.py`, `frontend/src/index.css`, `frontend/src/components/CompanyDrawer.tsx`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).
+
+---
+
+## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
+- **Date**: 2026-12-02
+- **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
+
+### Actions Completed
+1. **Root Cause Fixed (`src/api/routes/company.py`)**:
+   - `shares_by_period` extraction previously matched `EarningsPerShareDiluted` (`"diluted"` + `"share"` in label) before `WeightedAverageNumberOfDilutedSharesOutstanding`, causing `AAPL` (`8.98` -> `8.98M`) and `SND` (`0.03` -> `30k`) to divide by wrong share counts.
+   - Replaced with prioritized exact share-count concept matching (`CommonStockSharesOutstanding`, `EntityCommonStockSharesOutstanding`, `WeightedAverageNumberOfDilutedSharesOutstanding`, `WeightedAverageNumberOfSharesOutstandingBasic`), explicitly excluding `pershare` / `earningspershare` / `dividend` concepts, plus `FY YYYY` → `Q4 YYYY` backfill.
+2. **Frontend Lookup Fixed (`frontend/src/components/CompanyDrawer.tsx`)**:
+   - Updated `$/Share` lookup to use `shares_by_period[cleanPeriod]` for all annual and quarterly fiscal periods, reserving `latest_floating_shares` strictly for `TTM` (or missing fallback).
+3. **Verification**:
+   - Verified `AAPL` (`14.72B`–`16.86B` shares, `0` missing annual/quarterly) and `SND` (`39.05M`–`42.41M` shares, `0` missing annual/quarterly).
+   - `cd frontend && npm run build`: **Passed** (`1.25s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `frontend/src/components/CompanyDrawer.tsx`, `docs/LOGS/SESSION_LOG.md`
 
 ### Immediate Next Step
 - Proceed to Issue `#8` (Estimated 13F Trade Price Range in Superinvestors) or `#6` (Non-Recurring CapEx Normalization).

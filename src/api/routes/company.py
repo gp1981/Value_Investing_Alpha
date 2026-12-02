@@ -763,22 +763,44 @@ def get_company_multiperiod_statements(
         q_ttm_is = _build_ttm_statement(is_report, q_is_report, rolling=True)
         q_ttm_cf = _build_ttm_statement(cf_report, q_cf_report, rolling=True)
 
-        # Extract per-period shares for $/Share toggle
+        # Extract per-period shares for $/Share toggle (strictly share counts, never EPS/per-share)
         shares_by_period: Dict[str, float] = {}
-        for rep in (is_report, q_is_report):
+        share_concept_priority = (
+            "commonstocksharesoutstanding",
+            "entitycommonstocksharesoutstanding",
+            "weightedaveragenumberofdilutedsharesoutstanding",
+            "weightedaveragenumberofsharesoutstandingdiluted",
+            "weightedaveragenumberofsharesoutstandingbasic",
+        )
+        for rep in (bs_report, is_report, q_bs_report, q_is_report):
             if not rep:
                 continue
-            for row in rep.rows:
-                if row.is_abstract:
-                    continue
-                c_low = row.concept.lower()
-                l_low = row.label.lower()
-                if "dilutedshares" in c_low or "weightedaveragenumberofdilutedshares" in c_low or ("diluted" in l_low and "share" in l_low):
-                    for p, v in row.values.items():
-                        if v and v > 0 and p not in shares_by_period:
-                            shares_by_period[p] = float(v)
-                    if shares_by_period:
-                        break
+            for target_c in share_concept_priority:
+                matched = False
+                for row in rep.rows:
+                    if row.is_abstract:
+                        continue
+                    c_low = row.concept.lower()
+                    l_low = row.label.lower()
+                    if "pershare" in c_low or "per share" in l_low or "earningspershare" in c_low or "dividend" in c_low:
+                        continue
+                    if target_c in c_low:
+                        for p, v in row.values.items():
+                            if v and v > 0 and p not in shares_by_period:
+                                shares_by_period[p] = float(v)
+                                matched = True
+                        if matched:
+                            break
+                if matched:
+                    break
+
+        # Backfill missing Q4 YYYY quarterly shares from FY YYYY annual shares
+        for p in list(shares_by_period.keys()):
+            if p.startswith("FY "):
+                yr = p.replace("FY ", "").strip()
+                q4_key = f"Q4 {yr}"
+                if q4_key not in shares_by_period:
+                    shares_by_period[q4_key] = shares_by_period[p]
 
         latest_floating: Optional[float] = None
         market_cap_val: Optional[float] = None
