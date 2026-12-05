@@ -43,7 +43,13 @@ export const App: React.FC = () => {
       return null;
     }
   });
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(() => {
+    try {
+      return !localStorage.getItem('alpha_token');
+    } catch {
+      return true;
+    }
+  });
 
   // Filters & Sorting state
   const [search, setSearch] = useState<string>('');
@@ -90,6 +96,11 @@ export const App: React.FC = () => {
   const handleLogout = () => {
     setToken(null);
     setUser(null);
+    setItems([]);
+    setTotalCount(0);
+    setOpenTickers([]);
+    setActiveTicker(null);
+    setSource('INIT');
     try {
       localStorage.removeItem('alpha_token');
       localStorage.removeItem('alpha_user');
@@ -116,6 +127,10 @@ export const App: React.FC = () => {
   };
 
   const fetchResults = async () => {
+    if (!token) {
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const params = new URLSearchParams({
@@ -174,8 +189,12 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchResults();
-  }, [minCap, sortBy, sortOrder, selectedSector, page, pageSize, debouncedQueryKey]);
+    if (token) {
+      fetchResults();
+    } else {
+      setIsLoading(false);
+    }
+  }, [token, minCap, sortBy, sortOrder, selectedSector, page, pageSize, debouncedQueryKey]);
 
   const getExportParams = () => {
     const params = new URLSearchParams({
@@ -218,115 +237,148 @@ export const App: React.FC = () => {
         onLogout={handleLogout}
       />
 
-      {/* Top-Level Mode Switcher */}
-      <div className="flex items-center gap-1 px-3 pt-1 bg-terminal-panel border-b border-terminal-border font-mono text-[11px]">
-        <button
-          onClick={() => setActiveView('SCREENER')}
-          className={`px-3 py-1 rounded-t font-bold transition-colors ${
-            activeView === 'SCREENER'
-              ? 'bg-terminal-bg text-terminal-green border-t-2 border-terminal-green'
-              : 'text-terminal-muted hover:text-terminal-text'
-          }`}
-        >
-          FUNDAMENTAL SCREENER
-        </button>
-        <button
-          onClick={() => setActiveView('SUPERINVESTORS')}
-          className={`px-3 py-1 rounded-t font-bold transition-colors ${
-            activeView === 'SUPERINVESTORS'
-              ? 'bg-terminal-bg text-terminal-cyan border-t-2 border-terminal-cyan'
-              : 'text-terminal-muted hover:text-terminal-text'
-          }`}
-        >
-          SUPERINVESTORS (13F)
-        </button>
-        <button
-          onClick={() => setActiveView('METHODOLOGY')}
-          className={`px-3 py-1 rounded-t font-bold transition-colors ${
-            activeView === 'METHODOLOGY'
-              ? 'bg-terminal-bg text-terminal-amber border-t-2 border-terminal-amber'
-              : 'text-terminal-muted hover:text-terminal-text'
-          }`}
-        >
-          METHODOLOGY &amp; FORMULAS
-        </button>
-      </div>
-
-      {activeView === 'SCREENER' ? (
-        <>
-          {/* 2. Top Controls & Filters */}
-          <Toolbar
-            search={search}
-            onSearchChange={(v) => { setSearch(v); setPage(0); }}
-            minCap={minCap}
-            onMinCapChange={(v) => { setMinCap(v); setPage(0); }}
-            selectedSector={selectedSector}
-            onSectorChange={(v) => { setSelectedSector(v); setPage(0); }}
-            onExportCSV={handleExportCSV}
-            onExportExcel={handleExportExcel}
-          />
-
-          {/* 3. Main Content Area */}
-          <main className="flex-1 flex overflow-hidden relative">
-            <ScreenerTable
-              items={items}
-              selectedTicker={activeTicker}
-              onSelectTicker={handleSelectTicker}
-              isLoading={isLoading}
-              totalCount={totalCount}
-              page={page}
-              pageSize={pageSize}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-              sortBy={sortBy}
-              sortOrder={sortOrder}
-              columnFilters={columnFilters}
-              onColumnFiltersChange={(next) => { setColumnFilters(next); setPage(0); }}
-              multiFilters={multiFilters}
-              onMultiFiltersChange={(next) => { setMultiFilters(next); setPage(0); }}
-              availableSectors={availableSectors}
-              onSortChange={(colKey) => {
-                if (sortBy === colKey) {
-                  setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-                } else {
-                  setSortBy(colKey);
-                  setSortOrder(colKey === 'magic_formula_rank' || colKey === 'ticker' || colKey === 'company_name' || colKey === 'sector' ? 'asc' : 'desc');
-                }
-                setPage(0);
-              }}
-            />
-
-            {/* Multi-tab Company Drawer */}
-            {activeTicker && (
-              <CompanyDrawer
-                ticker={activeTicker}
-                onClose={() => handleCloseTicker(activeTicker)}
-                openTickers={openTickers}
-                onSelectTickerTab={(t) => setActiveTicker(t)}
-                onCloseTickerTab={handleCloseTicker}
-                onCloseAllTickers={handleCloseAllTickers}
-              />
-            )}
-          </main>
-        </>
-      ) : activeView === 'SUPERINVESTORS' ? (
-        <main className="flex-1 flex overflow-hidden relative">
-          <SuperinvestorsView onSelectTicker={handleSelectTicker} />
-          {activeTicker && (
-            <CompanyDrawer
-              ticker={activeTicker}
-              onClose={() => handleCloseTicker(activeTicker)}
-              openTickers={openTickers}
-              onSelectTickerTab={(t) => setActiveTicker(t)}
-              onCloseTickerTab={handleCloseTicker}
-              onCloseAllTickers={handleCloseAllTickers}
-            />
-          )}
+      {/* Top-Level Mode Switcher & Main Content (Gated Behind Authentication) */}
+      {!user || !token ? (
+        <main className="flex-1 flex items-center justify-center p-6 bg-terminal-bg font-mono">
+          <div className="max-w-md w-full bg-terminal-panel border border-terminal-border rounded p-6 text-center space-y-4 shadow-2xl">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-terminal-green/10 border border-terminal-green/30 text-terminal-green text-[11px] font-bold tracking-wider uppercase">
+              AUTHENTICATION REQUIRED
+            </div>
+            <h1 className="text-base font-bold text-terminal-text tracking-wide">
+              VALUE INVESTING ALPHA TERMINAL
+            </h1>
+            <p className="text-xs text-terminal-muted leading-relaxed">
+              Sign in with Google or your analyst account to access the SEC XBRL Fundamental Screener,
+              Greenblatt Magic Formula, Greenwald EPV, and 13F Superinvestor tracking.
+            </p>
+            <div className="pt-2 flex flex-col gap-2">
+              <button
+                onClick={() => setIsAuthModalOpen(true)}
+                className="w-full bg-terminal-green/20 hover:bg-terminal-green/30 text-terminal-green border border-terminal-green/50 py-2 rounded text-xs font-bold uppercase tracking-wider transition-colors"
+              >
+                LOGIN / SIGN IN WITH GOOGLE
+              </button>
+              <a
+                href="https://gp1981.github.io/Value_Investing_Alpha/"
+                className="w-full bg-terminal-card hover:bg-terminal-border/40 text-terminal-muted hover:text-terminal-text border border-terminal-border py-2 rounded text-[11px] font-bold uppercase tracking-wider transition-colors block"
+              >
+                ← BACK TO PUBLIC OVERVIEW
+              </a>
+            </div>
+          </div>
         </main>
       ) : (
-        <main className="flex-1 flex overflow-hidden relative">
-          <MethodologyView />
-        </main>
+        <>
+          <div className="flex items-center gap-1 px-3 pt-1 bg-terminal-panel border-b border-terminal-border font-mono text-[11px]">
+            <button
+              onClick={() => setActiveView('SCREENER')}
+              className={`px-3 py-1 rounded-t font-bold transition-colors ${
+                activeView === 'SCREENER'
+                  ? 'bg-terminal-bg text-terminal-green border-t-2 border-terminal-green'
+                  : 'text-terminal-muted hover:text-terminal-text'
+              }`}
+            >
+              FUNDAMENTAL SCREENER
+            </button>
+            <button
+              onClick={() => setActiveView('SUPERINVESTORS')}
+              className={`px-3 py-1 rounded-t font-bold transition-colors ${
+                activeView === 'SUPERINVESTORS'
+                  ? 'bg-terminal-bg text-terminal-cyan border-t-2 border-terminal-cyan'
+                  : 'text-terminal-muted hover:text-terminal-text'
+              }`}
+            >
+              SUPERINVESTORS (13F)
+            </button>
+            <button
+              onClick={() => setActiveView('METHODOLOGY')}
+              className={`px-3 py-1 rounded-t font-bold transition-colors ${
+                activeView === 'METHODOLOGY'
+                  ? 'bg-terminal-bg text-terminal-amber border-t-2 border-terminal-amber'
+                  : 'text-terminal-muted hover:text-terminal-text'
+              }`}
+            >
+              METHODOLOGY &amp; FORMULAS
+            </button>
+          </div>
+
+          {activeView === 'SCREENER' ? (
+            <>
+              {/* 2. Top Controls & Filters */}
+              <Toolbar
+                search={search}
+                onSearchChange={(v) => { setSearch(v); setPage(0); }}
+                minCap={minCap}
+                onMinCapChange={(v) => { setMinCap(v); setPage(0); }}
+                selectedSector={selectedSector}
+                onSectorChange={(v) => { setSelectedSector(v); setPage(0); }}
+                onExportCSV={handleExportCSV}
+                onExportExcel={handleExportExcel}
+              />
+
+              {/* 3. Main Content Area */}
+              <main className="flex-1 flex overflow-hidden relative">
+                <ScreenerTable
+                  items={items}
+                  selectedTicker={activeTicker}
+                  onSelectTicker={handleSelectTicker}
+                  isLoading={isLoading}
+                  totalCount={totalCount}
+                  page={page}
+                  pageSize={pageSize}
+                  onPageChange={setPage}
+                  onPageSizeChange={setPageSize}
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  columnFilters={columnFilters}
+                  onColumnFiltersChange={(next) => { setColumnFilters(next); setPage(0); }}
+                  multiFilters={multiFilters}
+                  onMultiFiltersChange={(next) => { setMultiFilters(next); setPage(0); }}
+                  availableSectors={availableSectors}
+                  onSortChange={(colKey) => {
+                    if (sortBy === colKey) {
+                      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+                    } else {
+                      setSortBy(colKey);
+                      setSortOrder(colKey === 'magic_formula_rank' || colKey === 'ticker' || colKey === 'company_name' || colKey === 'sector' ? 'asc' : 'desc');
+                    }
+                    setPage(0);
+                  }}
+                />
+
+                {/* Multi-tab Company Drawer */}
+                {activeTicker && (
+                  <CompanyDrawer
+                    ticker={activeTicker}
+                    onClose={() => handleCloseTicker(activeTicker)}
+                    openTickers={openTickers}
+                    onSelectTickerTab={(t) => setActiveTicker(t)}
+                    onCloseTickerTab={handleCloseTicker}
+                    onCloseAllTickers={handleCloseAllTickers}
+                  />
+                )}
+              </main>
+            </>
+          ) : activeView === 'SUPERINVESTORS' ? (
+            <main className="flex-1 flex overflow-hidden relative">
+              <SuperinvestorsView onSelectTicker={handleSelectTicker} />
+              {activeTicker && (
+                <CompanyDrawer
+                  ticker={activeTicker}
+                  onClose={() => handleCloseTicker(activeTicker)}
+                  openTickers={openTickers}
+                  onSelectTickerTab={(t) => setActiveTicker(t)}
+                  onCloseTickerTab={handleCloseTicker}
+                  onCloseAllTickers={handleCloseAllTickers}
+                />
+              )}
+            </main>
+          ) : (
+            <main className="flex-1 flex overflow-hidden relative">
+              <MethodologyView />
+            </main>
+          )}
+        </>
       )}
 
       {/* 5. User Authentication Modal */}
