@@ -179,7 +179,7 @@ The following files are **already wired up** in this repository—you do **not**
 - **Frontend (`frontend/`)**:
   - `firebase` is installed in `frontend/package.json`.
   - `frontend/src/firebase.ts` initializes Firebase using `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID`.
-  - `frontend/src/components/AuthModal.tsx` displays a **SIGN IN WITH GOOGLE** button, opens the Google popup, gets the Firebase ID token, and sends it to `/api/auth/firebase`.
+  - `frontend/src/components/AuthModal.tsx` routes **both** Email/Password (`CREATE ACCOUNT` / `ENTER TERMINAL`) and **SIGN IN WITH GOOGLE** through Firebase, gets the Firebase ID token, and sends it to `/api/auth/firebase`. (When Firebase is not configured locally, it falls back to `/api/auth/login` and `/api/auth/register`.)
 - **Backend (`src/api/`)**:
   - `firebase-admin` is listed in `requirements.txt`.
   - `src/api/routes/auth.py` exposes `POST /api/auth/firebase`, verifies the Firebase ID token using Google Cloud's built-in Application Default Credentials (no JSON key file needed), and returns your terminal's JWT session token.
@@ -192,9 +192,10 @@ The following files are **already wired up** in this repository—you do **not**
 1. **Link Firebase to Your Existing GCP Project**:
    - Go to [console.firebase.google.com](https://console.firebase.google.com/) → **Add project**.
    - Select your existing `value-investing-alpha` GCP project from the dropdown → **Continue** → **Confirm** (stay on the **Spark / Free** plan).
-2. **Enable Google Sign-In**:
+2. **Enable Google & Email/Password Sign-In**:
    - In the left menu, go to **Build → Authentication → Get started**.
    - Under **Sign-in method**, click **Google** → toggle **Enable** → pick your support email → **Save**.
+   - Click **Add new provider → Email/Password** → toggle **Enable** → **Save** (so users who register with email/password are also stored permanently in Firebase instead of `users.json`).
 3. **Allow Your Cloud Run Website URL**:
    - Still inside **Authentication**, open the **Settings** tab → **Authorized domains** → **Add domain**.
    - Paste your Cloud Run hostname **without** `https://` (for example: `value-investing-alpha-721512730512.europe-west1.run.app`).

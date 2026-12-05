@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { X, Lock, Mail, User, AlertCircle } from 'lucide-react';
-import { signInWithPopup } from 'firebase/auth';
+import {
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
+} from 'firebase/auth';
 import { auth, googleProvider, isFirebaseConfigured } from '../firebase';
 
 interface AuthModalProps {
@@ -19,17 +24,48 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
 
   if (!isOpen) return null;
 
+  const exchangeFirebaseToken = async (idToken: string) => {
+    const res = await fetch('/api/auth/firebase', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id_token: idToken }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.detail || 'Firebase authentication failed');
+    }
+    onAuthSuccess(data.access_token, data.user);
+    onClose();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setIsLoading(true);
 
-    const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
-    const body = isRegister
-      ? { email, password, full_name: fullName }
-      : { email, password };
-
     try {
+      if (isFirebaseConfigured && auth) {
+        if (isRegister) {
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          if (fullName.trim()) {
+            await updateProfile(cred.user, { displayName: fullName.trim() });
+          }
+          const idToken = await cred.user.getIdToken(true);
+          await exchangeFirebaseToken(idToken);
+        } else {
+          const cred = await signInWithEmailAndPassword(auth, email, password);
+          const idToken = await cred.user.getIdToken();
+          await exchangeFirebaseToken(idToken);
+        }
+        return;
+      }
+
+      // Local fallback when Firebase is not configured
+      const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
+      const body = isRegister
+        ? { email, password, full_name: fullName }
+        : { email, password };
+
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -66,17 +102,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
     try {
       const result = await signInWithPopup(auth, googleProvider);
       const idToken = await result.user.getIdToken();
-      const res = await fetch('/api/auth/firebase', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id_token: idToken }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.detail || 'Firebase authentication failed');
-      }
-      onAuthSuccess(data.access_token, data.user);
-      onClose();
+      await exchangeFirebaseToken(idToken);
     } catch (err: any) {
       setError(err.message || 'Google sign-in failed');
     } finally {
@@ -185,8 +211,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
             </>
           )}
 
-          {/* Demo Account Quick-Fill */}
-          {!isRegister && (
+          {/* Demo Account Quick-Fill (Local / Non-Firebase Dev Only) */}
+          {!isRegister && !isFirebaseConfigured && (
             <div className="text-center pt-1">
               <button
                 type="button"
