@@ -1,6 +1,6 @@
 # Value Investing Alpha 📊🏛️
 
-> **High-Integrity Fundamental Screener & Bloomberg-Style Web Terminal**  
+> **High-Integrity Fundamental Screener & Bloomberg-Style Web Terminal**
 > Direct SEC XBRL Filings (`edgartools`) • Live Market Data (`yfinance`) • Rigorous Academic Valuation Models
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688.svg?style=flat&logo=fastapi)](https://fastapi.tiangolo.com)
@@ -84,11 +84,13 @@ Value_Investing_Alpha/
 ## 🚀 Running the Platform Locally (macOS & Windows)
 
 ### Prerequisites
+
 - **Python 3.12+** (Python 3.13 recommended)
 - **Node.js 20+** (for frontend compilation)
 - **`uv`** (optional, ultra-fast Python package manager) or standard `pip`
 
 ### Canonical Data & Storage Layout
+
 - `output/company_data.csv` — Screener dataset (served immediately on startup, even without external storage).
 - `output/users.json` — Local authentication store.
 - `output/edgar_data/` & `output/edgar_cache/` — Automatic local fallback when `EDGAR_LOCAL_DATA_DIR` (e.g. an external SSD like `/Volumes/T3/edgartools`) is disconnected; missing filings are fetched live from SEC EDGAR on demand and cached in memory.
@@ -157,6 +159,7 @@ uvicorn src.api.main:app --port 8000
 ```
 
 Open your browser to:
+
 - **Terminal Web App**: [http://localhost:8000](http://localhost:8000)
 - **Interactive Swagger API Documentation**: [http://localhost:8000/docs](http://localhost:8000/docs)
 
@@ -167,16 +170,19 @@ Open your browser to:
 If you are modifying code in React or FastAPI and want instant live-reload:
 
 **Terminal Window 1 (Backend API)**:
+
 ```bash
 source .venv/bin/activate
 uvicorn src.api.main:app --reload --port 8000
 ```
 
 **Terminal Window 2 (React Vite Frontend)**:
+
 ```bash
 cd frontend
 npm run dev
 ```
+
 Open [http://localhost:3000](http://localhost:3000) to view the terminal with instant Vite hot-module replacement.
 
 ---
@@ -184,10 +190,12 @@ Open [http://localhost:3000](http://localhost:3000) to view the terminal with in
 ## 🧪 Running Automated Tests
 
 To run the complete test suite:
+
 ```bash
 source .venv/bin/activate
 pytest tests/
 ```
+
 *Current test suite: **22 passed, 6 skipped, 0 failures**.*
 
 ---
@@ -195,6 +203,7 @@ pytest tests/
 ## 📊 Exporting Data & Reports
 
 You can download screener data directly from the web interface or via the API:
+
 - **Download CSV**: Click the **CSV** button in the toolbar, or visit [http://localhost:8000/api/screener/export/csv](http://localhost:8000/api/screener/export/csv).
 - **Download Formatted Excel**: Click the **EXCEL** button in the toolbar, or visit [http://localhost:8000/api/screener/export/excel](http://localhost:8000/api/screener/export/excel).
 
@@ -204,7 +213,7 @@ You can download screener data directly from the web interface or via the API:
 
 The platform is designed for **scale-to-zero** containerized execution on Google Cloud Run. When nobody is using the site, it idles at **\$0.00 / month**, meaning your \$300 Google Cloud credit will cover hosting indefinitely.
 
-For the complete, beginner-friendly step-by-step setup guide, see:  
+For the complete, beginner-friendly step-by-step setup guide, see:
 👉 **[docs/CLOUD_RUN_HOSTING_GUIDE.md](file:///Users/gabrielepicheo/Documents/Github/gp1981/Value_Investing_Alpha/docs/CLOUD_RUN_HOSTING_GUIDE.md)**
 
 ---
@@ -212,6 +221,7 @@ For the complete, beginner-friendly step-by-step setup guide, see:
 ## 📚 Technical & Architecture Documentation
 
 For an in-depth understanding of how the platform mechanics, memory caching, and financial formulas work:
+
 - 📖 **[docs/ARCHITECTURE.md](file:///Users/gabrielepicheo/Documents/Github/gp1981/Value_Investing_Alpha/docs/ARCHITECTURE.md)**: Explains what each technology is for, walks through the user experience, details how cache and SSD protection work, and provides the mathematical logic of the valuation models.
 - 🔭 **[docs/STAGE_2_EDGARTOOLS_ROADMAP.md](file:///Users/gabrielepicheo/Documents/Github/gp1981/Value_Investing_Alpha/docs/STAGE_2_EDGARTOOLS_ROADMAP.md)**: Details the post-MVP plan to integrate advanced `edgartools` capabilities, including Form 13F Superinvestor tracking, Form 4 Insider Cluster Buying radar, Form 8-K material event feeds, and DEF 14A proxy alignment audits.
 - 📋 **[docs/PLAN.md](file:///Users/gabrielepicheo/Documents/Github/gp1981/Value_Investing_Alpha/docs/PLAN.md)**: Project milestone and chunk delivery status.
@@ -222,6 +232,7 @@ For an in-depth understanding of how the platform mechanics, memory caching, and
 ## 📄 License & Attribution
 
 Distributed under the MIT License. Valuation models derived from:
+
 - *The Little Book That Still Beats the Market* (Joel Greenblatt)
 - *Value Investing: From Graham to Buffett and Beyond* (Bruce Greenwald et al.)
 - SEC filing tools powered by [edgartools](https://github.com/dgunning/edgartools) by Dwight Gunning.

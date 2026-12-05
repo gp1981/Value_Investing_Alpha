@@ -6,6 +6,7 @@ __pycache__/
 # Config
 .env
 .DS_Store
+*.code-workspace
 
 # Jupyter/VSCode
 .ipynb_checkpoints/

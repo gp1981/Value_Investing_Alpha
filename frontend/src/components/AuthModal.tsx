@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { X, Lock, Mail, User, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, Lock, Mail, User, AlertCircle } from 'lucide-react';
+import { signInWithPopup } from 'firebase/auth';
+import { auth, googleProvider, isFirebaseConfigured } from '../firebase';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -52,6 +54,34 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
     setEmail('analyst@example.com');
     setPassword('valuealpha2026');
     setIsRegister(false);
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (!isFirebaseConfigured || !auth || !googleProvider) {
+      setError('Google Sign-In is not configured (missing VITE_FIREBASE_* env vars).');
+      return;
+    }
+    setError(null);
+    setIsLoading(true);
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const idToken = await result.user.getIdToken();
+      const res = await fetch('/api/auth/firebase', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_token: idToken }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || 'Firebase authentication failed');
+      }
+      onAuthSuccess(data.access_token, data.user);
+      onClose();
+    } catch (err: any) {
+      setError(err.message || 'Google sign-in failed');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -134,6 +164,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
           >
             {isLoading ? 'AUTHENTICATING...' : isRegister ? 'CREATE ACCOUNT' : 'ENTER TERMINAL'}
           </button>
+
+          {/* Google / Firebase Sign-In */}
+          {isFirebaseConfigured && (
+            <>
+              <div className="flex items-center gap-2 py-1">
+                <div className="flex-1 h-px bg-terminal-border" />
+                <span className="text-[10px] text-terminal-muted uppercase">OR</span>
+                <div className="flex-1 h-px bg-terminal-border" />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isLoading}
+                className="w-full bg-terminal-cyan/15 hover:bg-terminal-cyan/25 text-terminal-cyan border border-terminal-cyan/50 py-1.5 rounded font-bold uppercase transition-colors disabled:opacity-50"
+              >
+                SIGN IN WITH GOOGLE
+              </button>
+            </>
+          )}
 
           {/* Demo Account Quick-Fill */}
           {!isRegister && (

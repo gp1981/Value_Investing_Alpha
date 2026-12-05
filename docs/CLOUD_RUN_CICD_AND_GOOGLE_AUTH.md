@@ -1,6 +1,7 @@
 # Beginner's Guide: Auto-Deploying Value Investing Alpha to Google Cloud Run + Google Sign-In
 
 This guide walks you step by step—from zero cloud experience—to:
+
 1. Hosting **Value Investing Alpha** (both backend API and React terminal UI) in **one container** on **Google Cloud Run** (`$0/month` idle cost, covered by your **$300 GCP free credits**).
 2. Setting up **automatic GitHub → Cloud Run deployment**, so every time you push a commit to `main`, Google Cloud automatically rebuilds and updates your live website.
 3. Enabling **Sign in with Google** (free up to 50,000 monthly active users) so visitors can create accounts and log in with one click.
@@ -10,6 +11,7 @@ This guide walks you step by step—from zero cloud experience—to:
 ## Part 1: One-Time Google Cloud Setup (15 Minutes)
 
 ### Step 1: Activate Your Google Cloud Project & $300 Credits
+
 1. Go to [console.cloud.google.com](https://console.cloud.google.com/) and sign in with your Google account.
 2. Click **Activate** on the **$300 Free Trial** banner if you haven't already.
 3. Click the project selector at the top left → **New Project**:
@@ -20,7 +22,9 @@ This guide walks you step by step—from zero cloud experience—to:
    - Set amount to **$5/month** with email alerts at 50%, 90%, and 100%.
 
 ### Step 2: Enable Required APIs
+
 In the Google Cloud Console search bar, enable these 3 APIs (click **Enable** on each):
+
 1. **Cloud Run Admin API**
 2. **Cloud Build API**
 3. **Artifact Registry API**
@@ -59,11 +63,77 @@ You do **not** need to write complex deployment scripts. Google Cloud Run has a 
 7. Click **Create**.
 
 ### What Happens Now?
+
 - Google Cloud Build pulls your `Dockerfile`, compiles `frontend/` (`npm run build`), installs Python dependencies, and launches your live URL:
   `https://value-investing-alpha-xxxxxx-uc.a.run.app`
 - **From now on**, every time you run `git push origin main`, Google Cloud automatically rebuilds and updates your live website in ~3–4 minutes!
 
-*(Optional: To include your `output/company_data.csv` screener snapshot in the Cloud Run image, remove `output/*` exclusion for `output/company_data.csv` in `.dockerignore` or upload it to a free-tier Google Cloud Storage bucket and sync at startup.)*
+---
+
+## Part 2B: Uploading `output/company_data.csv` to Cloud Run (Without Exposing It on GitHub)
+
+Because `.gitignore` excludes `output/*`, `output/company_data.csv` is **not** pushed to GitHub. When Cloud Build builds from GitHub, the container only sees the 4 default fallback tickers (`AAPL`, `GOOGL`, `MSFT`, `TXN`).
+
+### Why You Should NOT Push `output/company_data.csv` to GitHub
+
+If you whitelist `!output/company_data.csv` in `.gitignore`, every `git push` will upload your full screener dataset to your **public** GitHub repository. Anyone on the internet could download your pre-computed dataset directly.
+
+### Recommended ($0 Free-Tier): Manual Upload to Google Cloud Storage + Cloud Run Volume Mount
+
+Google Cloud Storage (GCS) includes **5 GB/month of Standard Storage for free** (Always Free tier), and Cloud Run can mount a GCS bucket directly as a folder inside your container with **zero code changes**:
+
+1. **Create a Private GCS Bucket**:
+
+   - In Google Cloud Console, search **Cloud Storage → Buckets → Create**.
+   - Name: `value-investing-alpha-data` (must be globally unique, e.g. `value-investing-alpha-data-<your-initials>`).
+   - Location type: **Region** → choose the **same region as your Cloud Run service** (e.g. `europe-west1` or `us-central1`).
+   - Storage class: **Standard**.
+   - Access control: **Prevent public access** (keep it private!).
+   - Click **Create**.
+2. **Upload `company_data.csv`**:
+
+   - Click into your new bucket → **Upload files** → select `output/company_data.csv` from your local machine.
+   - *(Or via CLI if you have `gcloud` installed: `gcloud storage cp output/company_data.csv gs://value-investing-alpha-data/company_data.csv`)*
+3. **Mount the Bucket in Cloud Run**:
+
+   - Go to **Cloud Run → `value-investing-alpha` → Edit & Deploy New Revision**.
+
+   Note: Since manual console edits are restricted for source-deployed services, running a quick command in your terminal (or Cloud Shell) is the most reliable way to apply this configuration change directly to your service:
+
+   ```
+   gcloud run services update value-investing-alpha \
+       --region=europe-west1 \
+       --execution-environment=gen2 \
+       --add-volume=name=screener-data,type=cloud-storage,bucket=value-investing-alpha-data \
+       --add-volume-mount=volume=screener-data,mount-path=/app/output
+   ```
+
+   - Open the **Volumes** tab → click **Add Volume**: ==(addressed by the `code` above)==
+     - Volume type: **Cloud Storage Bucket**
+     - Volume name: `screener-data`
+     - Bucket: select `value-investing-alpha-data`
+   - Go to **Container(s) → Volume Mounts** → click **Mount Volume**:
+     - Name: `screener-data`
+     - Mount path: `/app/output`
+   - Click **Deploy**.
+4. **Verify**:
+
+   - Refresh your live Cloud Run URL. The Fundamental Screener will now load all tickers from `output/company_data.csv` instead of just the 4 default tickers.
+   - Whenever you regenerate `output/company_data.csv` locally, just re-upload it to the GCS bucket.
+
+---
+
+## Part 2C: Default Demo Login (`analyst@example.com`)
+
+- **Can you log in with `analyst@example.com`?** Yes, for quick testing.
+- **Where is the password defined?**
+  - Backend seed: `src/api/auth.py` (line 94):
+    `register_user("analyst@example.com", "valuealpha2026", "Lead Analyst")`
+  - Frontend demo autofill: `frontend/src/components/AuthModal.tsx` (line 52).
+- **Important for Production**:
+  - `analyst@example.com` / `valuealpha2026` is a hardcoded development/demo account.
+  - Cloud Run containers are stateless, so any newly registered users in `users.json` are lost when the container scales to zero or redeploys.
+  - Before opening the site to real users, replace or disable this demo seed and connect **Firebase Authentication** (Part 3).
 
 ---
 
@@ -72,6 +142,7 @@ You do **not** need to write complex deployment scripts. Google Cloud Run has a 
 Your app already has a built-in email/password JWT login (`src/api/routes/auth.py` + `frontend/src/components/AuthModal.tsx`). To let users **register and log in with their Google account** cleanly and for **$0**, use **Google Identity Services (OAuth 2.0)** or **Firebase Authentication**:
 
 ### Option A: Direct "Sign in with Google" (Simplest — No Firebase Needed)
+
 1. **Create an OAuth Client ID in Google Cloud**:
    - In Google Cloud Console, search **APIs & Services → Credentials**.
    - Click **Configure Consent Screen** → **External** → fill in App Name (`Value Investing Alpha`) and your email → **Save**.
@@ -92,14 +163,113 @@ Your app already has a built-in email/password JWT login (`src/api/routes/auth.p
 4. **Future Expansion**:
    - Because all users still receive your app's standard JWT (`FREE` / `PRO` tier claims), you can later attach Stripe subscriptions or saved watchlists to `user.email` without changing how login works.
 
-### Option B: Firebase Authentication (Best If You Later Add Saved Watchlists / DB)
-- Go to [console.firebase.google.com](https://console.firebase.google.com/), link your existing `value-investing-alpha` GCP project, enable **Authentication → Sign-in method → Google**, and use Firebase's **Spark (Free)** plan (50,000 MAU free).
+### Option B: Firebase Authentication ($0 Cost — Spark Plan, 50,000 MAU Free)
+
+Firebase Authentication lets visitors sign in with **Google** at **$0/month** on the Spark (Free) plan (up to 50,000 monthly active users).
+
+To keep things simple, this guide splits the work into **3 places**:
+1. **What is already in your Repo Code** (nothing to code—just push to GitHub)
+2. **What you do in Firebase Console** (website setup)
+3. **What you do in Google Cloud Console** (connecting your build so the live website sees your Firebase config)
+
+---
+
+#### Step 1: What Is Already Implemented in Your Repo Code
+The following files are **already wired up** in this repository—you do **not** need to write or copy-paste this code:
+- **Frontend (`frontend/`)**:
+  - `firebase` is installed in `frontend/package.json`.
+  - `frontend/src/firebase.ts` initializes Firebase using `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID`.
+  - `frontend/src/components/AuthModal.tsx` displays a **SIGN IN WITH GOOGLE** button, opens the Google popup, gets the Firebase ID token, and sends it to `/api/auth/firebase`.
+- **Backend (`src/api/`)**:
+  - `firebase-admin` is listed in `requirements.txt`.
+  - `src/api/routes/auth.py` exposes `POST /api/auth/firebase`, verifies the Firebase ID token using Google Cloud's built-in Application Default Credentials (no JSON key file needed), and returns your terminal's JWT session token.
+- **Container Build (`Dockerfile`)**:
+  - `Dockerfile` accepts `VITE_FIREBASE_*` build arguments and bakes them into the React bundle during `npm run build`.
+
+---
+
+#### Step 2: What You Do in Firebase Console (`console.firebase.google.com`)
+1. **Link Firebase to Your Existing GCP Project**:
+   - Go to [console.firebase.google.com](https://console.firebase.google.com/) → **Add project**.
+   - Select your existing `value-investing-alpha` GCP project from the dropdown → **Continue** → **Confirm** (stay on the **Spark / Free** plan).
+2. **Enable Google Sign-In**:
+   - In the left menu, go to **Build → Authentication → Get started**.
+   - Under **Sign-in method**, click **Google** → toggle **Enable** → pick your support email → **Save**.
+3. **Allow Your Cloud Run Website URL**:
+   - Still inside **Authentication**, open the **Settings** tab → **Authorized domains** → **Add domain**.
+   - Paste your Cloud Run hostname **without** `https://` (for example: `value-investing-alpha-721512730512.europe-west1.run.app`).
+   - *(Note: `localhost` is already allowed by default for local testing.)*
+4. **Get Your Web App Config**:
+   - Click the **gear icon** (top-left) → **Project settings** → scroll down to **Your apps**.
+   - If you haven't created a Web app yet, click the **`</>` (Web)** icon, name it `Value Investing Alpha Web`, and click **Register app**.
+   - Copy the 4 values from `firebaseConfig`:
+     - `apiKey`
+     - `authDomain`
+     - `projectId`
+     - `appId`
+
+---
+
+#### Step 3: Connect Your Config (Local + Google Cloud)
+
+> **Why `.env` alone is not enough for Cloud Run:**
+> Your local `.env` file is listed in `.gitignore` and `.dockerignore`, so it is **never** uploaded to GitHub or Google Cloud.
+> In addition, React/Vite bakes `VITE_*` variables into the JavaScript files **while building the Docker image** (Cloud Build), **not** when the server starts up (Cloud Run runtime variables).
+
+1. **For Local Testing** (on your Mac):
+   - Put the 4 values in your local `.env` file:
+     ```env
+     VITE_FIREBASE_API_KEY=your-api-key
+     VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+     VITE_FIREBASE_PROJECT_ID=your-project-id
+     VITE_FIREBASE_APP_ID=your-app-id
+     ```
+2. **For Live Cloud Run** (choose **one** of these two options):
+   - **Option 1 (Easiest for Beginners — 1-Minute Fallback in Code)**:
+     Firebase's `apiKey`, `authDomain`, `projectId`, and `appId` are **public client identifiers** (every website visitor's browser sees them anyway; security is enforced by **Authorized domains** in Firebase). You can paste them as fallback defaults directly in `frontend/src/firebase.ts`:
+     ```ts
+     const firebaseConfig = {
+       apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "YOUR_API_KEY",
+       authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "YOUR_AUTH_DOMAIN",
+       projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "YOUR_PROJECT_ID",
+       appId: import.meta.env.VITE_FIREBASE_APP_ID || "YOUR_APP_ID",
+     };
+     ```
+     Then just `git add`, `git commit`, and `git push origin main`!
+   - **Option 2 (Using Cloud Build Substitution Variables + `cloudbuild.yaml`)**:
+     A `cloudbuild.yaml` file is already included in the root of this repository. To use your Cloud Build Substitution variables:
+     1. In Google Cloud Console, go to **Cloud Build → Settings** and make sure **Cloud Run Admin** and **Service Account User** are **Enabled** (so Cloud Build is allowed to deploy to Cloud Run).
+     2. Go to **Cloud Build → Triggers** → click **Edit** on your trigger.
+     3. Under **Configuration → Type**, switch from **Dockerfile** to **Cloud Build configuration file (yaml or json)** and set Location to **Repository** → `/cloudbuild.yaml`.
+     4. Under **Substitution variables**, ensure these 4 variables are set (exact names with leading underscore):
+        - `_VITE_FIREBASE_API_KEY`
+        - `_VITE_FIREBASE_AUTH_DOMAIN`
+        - `_VITE_FIREBASE_PROJECT_ID`
+        - `_VITE_FIREBASE_APP_ID`
+        *(If your Cloud Run service is not in `europe-west1`, also add `_REGION`.)*
+     5. Click **Save**.
+
+3. **Deploy**:
+   - Run `git push origin main`.
+   - Wait ~3–4 minutes for Cloud Build to finish, then open your live Cloud Run URL, click **LOGIN**, and click **SIGN IN WITH GOOGLE**.
+
+---
+
+## Known Security / Auth Gaps (To Be Addressed)
+
+- **Unauthenticated Superinvestor (13F) SEC Data Access**:
+  - **Symptom**: Visiting the **SUPERINVESTORS (13F)** tab in the web app allows any unauthenticated visitor (guest) to trigger live SEC EDGAR 13F-HR fetches and view superinvestor portfolio holdings without logging in.
+  - **Root Cause**:
+    - Backend: `GET /api/superinvestors/list` and `GET /api/superinvestors/{cik}` in `src/api/routes/superinvestors.py` do not enforce authentication (`Depends(get_current_user)`).
+    - Frontend: `frontend/src/components/SuperinvestorsView.tsx` calls `/api/superinvestors/list` and `/api/superinvestors/${selectedCik}` without an `Authorization: Bearer ...` header, and the tab is accessible in guest mode.
+
 
 ---
 
 ## 4. Quick Checklist
-- [ ] Activate $300 GCP credits + set $5/month budget alert
-- [ ] Enable Cloud Run, Cloud Build, Artifact Registry APIs
-- [ ] Create Cloud Run service connected to `gp1981/Value_Investing_Alpha` (`main` branch, `/Dockerfile`)
-- [ ] Set `EDGAR_IDENTITY`, `EDGAR_LOCAL_DATA_DIR=/tmp/edgar_data`, `EDGAR_CACHE_DIR=/tmp/edgar_cache`, `JWT_SECRET`
-- [ ] Test live Cloud Run URL, then create OAuth Client ID when ready to wire up `POST /api/auth/google`
+
+- [ ]  Activate $300 GCP credits + set $5/month budget alert
+- [ ]  Enable Cloud Run, Cloud Build, Artifact Registry APIs
+- [ ]  Create Cloud Run service connected to `gp1981/Value_Investing_Alpha` (`main` branch, `/Dockerfile`)
+- [ ]  Set `EDGAR_IDENTITY`, `EDGAR_LOCAL_DATA_DIR=/tmp/edgar_data`, `EDGAR_CACHE_DIR=/tmp/edgar_cache`, `JWT_SECRET`
+- [ ]  Test live Cloud Run URL, then create OAuth Client ID when ready to wire up `POST /api/auth/google`

@@ -1,3 +1,4 @@
+import secrets
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
@@ -24,6 +25,9 @@ class UserRegisterRequest(BaseModel):
 class UserLoginRequest(BaseModel):
     email: str = Field(..., pattern=r"^[^@]+@[^@]+\.[^@]+$", description="Valid email address")
     password: str
+
+class FirebaseAuthRequest(BaseModel):
+    id_token: str
 
 class TokenResponse(BaseModel):
     access_token: str
@@ -92,6 +96,39 @@ def login(request: UserLoginRequest):
     if not verify_password(request.password, user["hashed_password"], user["salt"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     
+    token = create_access_token({"sub": user["email"], "tier": user["tier"]})
+    user_clean = {k: v for k, v in user.items() if k not in ["hashed_password", "salt"]}
+    return TokenResponse(access_token=token, user=user_clean)
+
+@router.post("/firebase", response_model=TokenResponse)
+def firebase_login(request: FirebaseAuthRequest):
+    """Verify a Firebase ID token (e.g. Google Sign-In) and issue a terminal JWT."""
+    try:
+        import firebase_admin
+        from firebase_admin import auth as firebase_auth
+    except ImportError:
+        raise HTTPException(
+            status_code=503,
+            detail="Firebase authentication is not installed on this server",
+        )
+
+    if not firebase_admin._apps:
+        firebase_admin.initialize_app()
+
+    try:
+        decoded = firebase_auth.verify_id_token(request.id_token)
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid Firebase ID token")
+
+    email = decoded.get("email")
+    if not email:
+        raise HTTPException(status_code=400, detail="Firebase account has no email address")
+
+    full_name = decoded.get("name") or email.split("@")[0]
+    user = get_user_by_email(email)
+    if not user:
+        user = register_user(email, secrets.token_urlsafe(32), full_name)
+
     token = create_access_token({"sub": user["email"], "tier": user["tier"]})
     user_clean = {k: v for k, v in user.items() if k not in ["hashed_password", "salt"]}
     return TokenResponse(access_token=token, user=user_clean)
