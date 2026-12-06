@@ -24,7 +24,8 @@ import {
   Scale,
   UserCheck,
   RefreshCw,
-  BarChart3
+  BarChart3,
+  Users
 } from 'lucide-react';
 import {
   CompanyDetailResponse,
@@ -39,7 +40,8 @@ import {
   GovernanceResponse,
   FilingSearchResponse,
   NonRecurringResponse,
-  SeasonalityResponse
+  SeasonalityResponse,
+  SuperinvestorStockSearchResponse
 } from '../types';
 import { FilingContentRenderer } from './FilingContentRenderer';
 
@@ -84,7 +86,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [errorMeta, setErrorMeta] = useState<{ category?: string; guidance?: string; companyName?: string } | null>(null);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
-  const [activeMainTab, setActiveMainTab] = useState<'OVERVIEW' | 'STATEMENTS' | 'FILING_VIEWER' | 'FILING_DIFF' | 'INSIDERS' | 'EVENTS_GOV' | 'SEASONALITY'>('OVERVIEW');
+  const [activeMainTab, setActiveMainTab] = useState<'OVERVIEW' | 'STATEMENTS' | 'FILING_VIEWER' | 'FILING_DIFF' | 'INSIDERS' | 'EVENTS_GOV' | 'SEASONALITY' | 'SUPERINVESTORS'>('OVERVIEW');
 
   // Manual Width Resizing State (default to 50% of webpage width)
   const [drawerWidth, setDrawerWidth] = useState<number>(() => {
@@ -146,6 +148,10 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
   const [nonRecurringData, setNonRecurringData] = useState<NonRecurringResponse | null>(null);
   const [isSeasonalityLoading, setIsSeasonalityLoading] = useState<boolean>(false);
 
+  // Per-Stock Superinvestors (13F) State
+  const [stockSuperinvestors, setStockSuperinvestors] = useState<SuperinvestorStockSearchResponse | null>(null);
+  const [isStockSuperinvestorsLoading, setIsStockSuperinvestorsLoading] = useState<boolean>(false);
+
   // In-Platform Filing Viewer State
   const [edgarForms, setEdgarForms] = useState<EdgarFormItem[]>([]);
   const [readerForm, setReaderForm] = useState<string>('ALL');
@@ -194,6 +200,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
     governanceData?: GovernanceResponse | null;
     seasonalityData?: SeasonalityResponse | null;
     nonRecurringData?: NonRecurringResponse | null;
+    stockSuperinvestors?: SuperinvestorStockSearchResponse | null;
     filingContent?: FilingContentResponse | null;
     readerFilings?: SECFilingItem[];
     selectedAccession?: string;
@@ -219,6 +226,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
       setFullTextResults(null);
       setSeasonalityData(null);
       setNonRecurringData(null);
+      setStockSuperinvestors(null);
       setReaderFilings([]);
       return;
     }
@@ -232,6 +240,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
     setGovernanceData(cached?.governanceData ?? null);
     setSeasonalityData(cached?.seasonalityData ?? null);
     setNonRecurringData(cached?.nonRecurringData ?? null);
+    setStockSuperinvestors(cached?.stockSuperinvestors ?? null);
     setFilingContent(cached?.filingContent ?? null);
     setReaderFilings(cached?.readerFilings ?? []);
     setSelectedAccession(cached?.selectedAccession ?? '');
@@ -487,6 +496,28 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
         .finally(() => setIsSeasonalityLoading(false));
     }
   }, [activeMainTab, ticker, seasonalityData, isSeasonalityLoading]);
+
+  // Load Per-Stock Superinvestors (13F) when entering SUPERINVESTORS tab
+  useEffect(() => {
+    if (activeMainTab === 'SUPERINVESTORS' && ticker && !stockSuperinvestors && !isStockSuperinvestorsLoading) {
+      let cancelled = false;
+      setIsStockSuperinvestorsLoading(true);
+      fetch(`/api/superinvestors/stock-search?q=${encodeURIComponent(ticker)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: SuperinvestorStockSearchResponse | null) => {
+          if (cancelled || !d) return;
+          setStockSuperinvestors(d);
+          updateTickerCache(ticker, { stockSuperinvestors: d });
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setIsStockSuperinvestorsLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [activeMainTab, ticker, stockSuperinvestors, isStockSuperinvestorsLoading]);
 
   // Execute Redline Diff
   const runRedlineDiff = async () => {
@@ -789,6 +820,18 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
           >
             <BarChart3 className="w-3 h-3 text-sky-400" />
             <span>SEASONALITY &amp; CAPEX</span>
+          </button>
+
+          <button
+            onClick={() => setActiveMainTab('SUPERINVESTORS')}
+            className={`px-3 py-1.5 rounded-t text-[11px] font-semibold flex items-center gap-1.5 transition-colors ${
+              activeMainTab === 'SUPERINVESTORS'
+                ? 'bg-terminal-card text-terminal-green border-t-2 border-terminal-green'
+                : 'text-terminal-muted hover:text-terminal-text hover:bg-terminal-panel'
+            }`}
+          >
+            <Users className="w-3 h-3 text-terminal-green" />
+            <span>SUPERINVESTORS (13F)</span>
           </button>
         </div>
       </div>
@@ -2473,6 +2516,90 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                   )}
                 </div>
               </>
+            )}
+          </div>
+        )}
+
+        {/* =========================================================================
+            TAB 8: PER-STOCK SUPERINVESTORS (13F HOLDERS & TRADES)
+           ========================================================================= */}
+        {activeMainTab === 'SUPERINVESTORS' && (
+          <div className="space-y-3">
+            <div className="px-3 py-1.5 rounded bg-terminal-card/70 border border-terminal-border text-[10.5px] text-terminal-muted">
+              <span className="text-terminal-green font-bold">SUPERINVESTOR 13F ACTIVITY FOR {ticker}:</span> Shows which of the 12 tracked Value Superinvestors hold or traded {ticker} in their latest 13F-HR filing, along with estimated reporting-quarter price ranges.
+            </div>
+            {stockSuperinvestors?.price_estimation_methodology && (
+              <div className="px-3 py-1.5 rounded bg-terminal-panel border border-terminal-border/80 text-[10px] text-terminal-muted">
+                <span className="text-amber-300 font-bold">ESTIMATED PRICE METHODOLOGY: </span>
+                {stockSuperinvestors.price_estimation_methodology}
+              </div>
+            )}
+            {isStockSuperinvestorsLoading ? (
+              <div className="flex flex-col items-center justify-center py-24 text-terminal-muted space-y-2">
+                <div className="animate-spin w-6 h-6 border-2 border-terminal-green border-t-transparent rounded-full" />
+                <span>SCANNING 13F-HR FILINGS ACROSS 12 VALUE SUPERINVESTORS...</span>
+              </div>
+            ) : !stockSuperinvestors || stockSuperinvestors.matches.length === 0 ? (
+              <div className="p-6 text-center text-terminal-muted border border-terminal-border rounded bg-terminal-card">
+                No recent 13F-HR positions or trades found for <strong className="text-terminal-text">{ticker}</strong> among the 12 tracked Value Superinvestors.
+              </div>
+            ) : (
+              <div className="border border-terminal-border rounded bg-terminal-card overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[11px] tabular-numbers border-collapse">
+                    <thead>
+                      <tr className="bg-terminal-bg border-b border-terminal-border text-terminal-muted">
+                        <th className="py-1.5 px-2.5 text-left">MANAGER // FUND</th>
+                        <th className="py-1.5 px-2.5 text-left">REPORT PERIOD</th>
+                        <th className="py-1.5 px-2.5 text-right">SHARES</th>
+                        <th className="py-1.5 px-2.5 text-right">VALUE</th>
+                        <th className="py-1.5 px-2.5 text-right">WEIGHT</th>
+                        <th className="py-1.5 px-2.5 text-right">EST. PRICE RANGE (MIN–MAX)</th>
+                        <th className="py-1.5 px-2.5 text-right">QoQ ACTIVITY</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-terminal-border/30">
+                      {stockSuperinvestors.matches.map((m, idx) => (
+                        <tr key={`${m.cik}-${idx}`} className="hover:bg-terminal-bg/60">
+                          <td className="py-1.5 px-2.5">
+                            <div className="font-bold text-terminal-green">{m.manager}</div>
+                            <div className="text-[10px] text-terminal-muted truncate max-w-[180px]">{m.fund_name}</div>
+                          </td>
+                          <td className="py-1.5 px-2.5 text-terminal-cyan whitespace-nowrap">
+                            <div>{m.report_period || 'Latest'}</div>
+                            {m.sec_url && (
+                              <a href={m.sec_url} target="_blank" rel="noopener noreferrer" className="text-[9.5px] text-terminal-muted hover:text-terminal-cyan inline-flex items-center gap-0.5">
+                                <span>SEC 13F</span> <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            )}
+                          </td>
+                          <td className="py-1.5 px-2.5 text-right text-terminal-text">{m.shares.toLocaleString()}</td>
+                          <td className="py-1.5 px-2.5 text-right text-terminal-text">{formatCurrencyCompact(m.value_usd)}</td>
+                          <td className="py-1.5 px-2.5 text-right text-terminal-cyan font-bold">{m.weight_pct.toFixed(2)}%</td>
+                          <td className="py-1.5 px-2.5 text-right whitespace-nowrap" title={m.price_range_note || 'Unavailable'}>
+                            {m.est_price_min != null && m.est_price_max != null ? (
+                              <span className="text-amber-300/90">
+                                ${m.est_price_min.toFixed(2)} – ${m.est_price_max.toFixed(2)}{' '}
+                                <span className="text-[9px] text-terminal-muted">(Est.)</span>
+                              </span>
+                            ) : (
+                              <span className="text-terminal-muted text-[10px]">Unavailable</span>
+                            )}
+                          </td>
+                          <td className="py-1.5 px-2.5 text-right font-bold">
+                            <span className={m.activity === 'NEW' || m.activity === 'ADDED' ? 'text-emerald-400' : m.activity === 'REDUCED' ? 'text-rose-400' : 'text-terminal-muted'}>
+                              {m.activity}
+                              {m.share_change_pct != null && m.activity !== 'UNCHANGED' && m.activity !== 'HELD'
+                                ? ` (${m.share_change_pct > 0 ? '+' : ''}${m.share_change_pct}%)`
+                                : ''}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             )}
           </div>
         )}

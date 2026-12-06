@@ -334,3 +334,30 @@ export interface SuperinvestorPortfolioResponse {
   price_estimation_methodology?: string | null;
   source: string;
 }
+
+export interface SuperinvestorStockMatch {
+  cik: string;
+  manager: string;
+  fund_name: string;
+  style: string;
+  report_period: string;
+  filing_date: string;
+  sec_url: string;
+  ticker?: string | null;
+  issuer: string;
+  shares: number;
+  value_usd: number;
+  weight_pct: number;
+  activity: string;
+  share_change_pct?: number | null;
+  est_price_min?: number | null;
+  est_price_max?: number | null;
+  price_range_note?: string | null;
+}
+
+export interface SuperinvestorStockSearchResponse {
+  query: string;
+  total_matches: number;
+  price_estimation_methodology?: string | null;
+  matches: SuperinvestorStockMatch[];
+}

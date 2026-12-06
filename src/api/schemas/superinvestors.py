@@ -41,3 +41,32 @@ class SuperinvestorPortfolioResponse(BaseModel):
     holdings: List[SuperinvestorHolding] = Field(default_factory=list)
     price_estimation_methodology: Optional[str] = Field(default=None, description="Methodology disclaimer for estimated 13F trade price ranges")
     source: str = "SEC EDGAR 13F-HR"
+
+
+class SuperinvestorStockMatch(BaseModel):
+    """A superinvestor's 13F position/trade matching a searched stock."""
+    cik: str
+    manager: str
+    fund_name: str
+    style: str
+    report_period: str = ""
+    filing_date: str = ""
+    sec_url: str = ""
+    ticker: Optional[str] = None
+    issuer: str
+    shares: float = 0.0
+    value_usd: float = 0.0
+    weight_pct: float = 0.0
+    activity: str = "HELD"
+    share_change_pct: Optional[float] = None
+    est_price_min: Optional[float] = None
+    est_price_max: Optional[float] = None
+    price_range_note: Optional[str] = None
+
+
+class SuperinvestorStockSearchResponse(BaseModel):
+    """Cross-superinvestor search results for a stock ticker or company name."""
+    query: str
+    total_matches: int = 0
+    price_estimation_methodology: Optional[str] = None
+    matches: List[SuperinvestorStockMatch] = Field(default_factory=list)

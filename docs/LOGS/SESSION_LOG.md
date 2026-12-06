@@ -458,6 +458,30 @@
 
 ---
 
+## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
+- **Date**: 2026-12-06
+- **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
+
+### Actions Completed
+1. **Backend (`src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`)**:
+   - Added `GET /api/superinvestors/stock-search?q=...` (`search_stock_across_superinvestors`), loading uncached 13F portfolios in parallel via `ThreadPoolExecutor` and returning matching positions/trades with estimated reporting-quarter price ranges (`est_price_min`, `est_price_max`), QoQ activity, and methodology disclaimer.
+2. **Frontend (`SuperinvestorsView.tsx`, `CompanyDrawer.tsx`, `types.ts`)**:
+   - Added `FIND HOLDERS / TRADES` search bar in `SuperinvestorsView.tsx` that filters the left superinvestor roster to matching managers, displays a cross-manager results table, and jumps directly to the selected manager on click.
+   - Added `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx` (cached per ticker in `tabCacheRef`) showing all tracked Superinvestors holding or trading the active stock along with shares, value, weight %, estimated quarterly price range, and SEC 13F link.
+3. **Verification**:
+   - Tested `/api/superinvestors/stock-search?q=AAPL` (4 matches: Joel Greenblatt `ADDED`, Warren Buffett / Tom Gayner / Li Lu `UNCHANGED`, `$280.70–$345.34`) and `BCC` (0 matches).
+   - `cd frontend && npm run build`: **Passed** (`1.40s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/SuperinvestorsView.tsx`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
 - **Date**: 2026-12-02
 - **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
@@ -525,6 +549,30 @@
 - `src/models/magic_formula.py`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
 - `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/FilingContentRenderer.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/SuperinvestorsView.tsx`
 - `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
+- **Date**: 2026-12-06
+- **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
+
+### Actions Completed
+1. **Backend (`src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`)**:
+   - Added `GET /api/superinvestors/stock-search?q=...` (`search_stock_across_superinvestors`), loading uncached 13F portfolios in parallel via `ThreadPoolExecutor` and returning matching positions/trades with estimated reporting-quarter price ranges (`est_price_min`, `est_price_max`), QoQ activity, and methodology disclaimer.
+2. **Frontend (`SuperinvestorsView.tsx`, `CompanyDrawer.tsx`, `types.ts`)**:
+   - Added `FIND HOLDERS / TRADES` search bar in `SuperinvestorsView.tsx` that filters the left superinvestor roster to matching managers, displays a cross-manager results table, and jumps directly to the selected manager on click.
+   - Added `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx` (cached per ticker in `tabCacheRef`) showing all tracked Superinvestors holding or trading the active stock along with shares, value, weight %, estimated quarterly price range, and SEC 13F link.
+3. **Verification**:
+   - Tested `/api/superinvestors/stock-search?q=AAPL` (4 matches: Joel Greenblatt `ADDED`, Warren Buffett / Tom Gayner / Li Lu `UNCHANGED`, `$280.70–$345.34`) and `BCC` (0 matches).
+   - `cd frontend && npm run build`: **Passed** (`1.40s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/SuperinvestorsView.tsx`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/LOGS/SESSION_LOG.md`
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
@@ -606,6 +654,30 @@
 
 ---
 
+## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
+- **Date**: 2026-12-06
+- **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
+
+### Actions Completed
+1. **Backend (`src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`)**:
+   - Added `GET /api/superinvestors/stock-search?q=...` (`search_stock_across_superinvestors`), loading uncached 13F portfolios in parallel via `ThreadPoolExecutor` and returning matching positions/trades with estimated reporting-quarter price ranges (`est_price_min`, `est_price_max`), QoQ activity, and methodology disclaimer.
+2. **Frontend (`SuperinvestorsView.tsx`, `CompanyDrawer.tsx`, `types.ts`)**:
+   - Added `FIND HOLDERS / TRADES` search bar in `SuperinvestorsView.tsx` that filters the left superinvestor roster to matching managers, displays a cross-manager results table, and jumps directly to the selected manager on click.
+   - Added `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx` (cached per ticker in `tabCacheRef`) showing all tracked Superinvestors holding or trading the active stock along with shares, value, weight %, estimated quarterly price range, and SEC 13F link.
+3. **Verification**:
+   - Tested `/api/superinvestors/stock-search?q=AAPL` (4 matches: Joel Greenblatt `ADDED`, Warren Buffett / Tom Gayner / Li Lu `UNCHANGED`, `$280.70–$345.34`) and `BCC` (0 matches).
+   - `cd frontend && npm run build`: **Passed** (`1.40s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/SuperinvestorsView.tsx`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
 - **Date**: 2026-12-02
 - **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
@@ -673,6 +745,30 @@
 - `src/models/magic_formula.py`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
 - `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/FilingContentRenderer.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/SuperinvestorsView.tsx`
 - `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
+- **Date**: 2026-12-06
+- **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
+
+### Actions Completed
+1. **Backend (`src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`)**:
+   - Added `GET /api/superinvestors/stock-search?q=...` (`search_stock_across_superinvestors`), loading uncached 13F portfolios in parallel via `ThreadPoolExecutor` and returning matching positions/trades with estimated reporting-quarter price ranges (`est_price_min`, `est_price_max`), QoQ activity, and methodology disclaimer.
+2. **Frontend (`SuperinvestorsView.tsx`, `CompanyDrawer.tsx`, `types.ts`)**:
+   - Added `FIND HOLDERS / TRADES` search bar in `SuperinvestorsView.tsx` that filters the left superinvestor roster to matching managers, displays a cross-manager results table, and jumps directly to the selected manager on click.
+   - Added `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx` (cached per ticker in `tabCacheRef`) showing all tracked Superinvestors holding or trading the active stock along with shares, value, weight %, estimated quarterly price range, and SEC 13F link.
+3. **Verification**:
+   - Tested `/api/superinvestors/stock-search?q=AAPL` (4 matches: Joel Greenblatt `ADDED`, Warren Buffett / Tom Gayner / Li Lu `UNCHANGED`, `$280.70–$345.34`) and `BCC` (0 matches).
+   - `cd frontend && npm run build`: **Passed** (`1.40s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/SuperinvestorsView.tsx`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/LOGS/SESSION_LOG.md`
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
@@ -785,6 +881,30 @@
 
 ---
 
+## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
+- **Date**: 2026-12-06
+- **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
+
+### Actions Completed
+1. **Backend (`src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`)**:
+   - Added `GET /api/superinvestors/stock-search?q=...` (`search_stock_across_superinvestors`), loading uncached 13F portfolios in parallel via `ThreadPoolExecutor` and returning matching positions/trades with estimated reporting-quarter price ranges (`est_price_min`, `est_price_max`), QoQ activity, and methodology disclaimer.
+2. **Frontend (`SuperinvestorsView.tsx`, `CompanyDrawer.tsx`, `types.ts`)**:
+   - Added `FIND HOLDERS / TRADES` search bar in `SuperinvestorsView.tsx` that filters the left superinvestor roster to matching managers, displays a cross-manager results table, and jumps directly to the selected manager on click.
+   - Added `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx` (cached per ticker in `tabCacheRef`) showing all tracked Superinvestors holding or trading the active stock along with shares, value, weight %, estimated quarterly price range, and SEC 13F link.
+3. **Verification**:
+   - Tested `/api/superinvestors/stock-search?q=AAPL` (4 matches: Joel Greenblatt `ADDED`, Warren Buffett / Tom Gayner / Li Lu `UNCHANGED`, `$280.70–$345.34`) and `BCC` (0 matches).
+   - `cd frontend && npm run build`: **Passed** (`1.40s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/SuperinvestorsView.tsx`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
 - **Date**: 2026-12-02
 - **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
@@ -852,6 +972,30 @@
 - `src/models/magic_formula.py`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
 - `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/FilingContentRenderer.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/SuperinvestorsView.tsx`
 - `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
+- **Date**: 2026-12-06
+- **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
+
+### Actions Completed
+1. **Backend (`src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`)**:
+   - Added `GET /api/superinvestors/stock-search?q=...` (`search_stock_across_superinvestors`), loading uncached 13F portfolios in parallel via `ThreadPoolExecutor` and returning matching positions/trades with estimated reporting-quarter price ranges (`est_price_min`, `est_price_max`), QoQ activity, and methodology disclaimer.
+2. **Frontend (`SuperinvestorsView.tsx`, `CompanyDrawer.tsx`, `types.ts`)**:
+   - Added `FIND HOLDERS / TRADES` search bar in `SuperinvestorsView.tsx` that filters the left superinvestor roster to matching managers, displays a cross-manager results table, and jumps directly to the selected manager on click.
+   - Added `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx` (cached per ticker in `tabCacheRef`) showing all tracked Superinvestors holding or trading the active stock along with shares, value, weight %, estimated quarterly price range, and SEC 13F link.
+3. **Verification**:
+   - Tested `/api/superinvestors/stock-search?q=AAPL` (4 matches: Joel Greenblatt `ADDED`, Warren Buffett / Tom Gayner / Li Lu `UNCHANGED`, `$280.70–$345.34`) and `BCC` (0 matches).
+   - `cd frontend && npm run build`: **Passed** (`1.40s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/SuperinvestorsView.tsx`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/LOGS/SESSION_LOG.md`
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
@@ -933,6 +1077,30 @@
 
 ---
 
+## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
+- **Date**: 2026-12-06
+- **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
+
+### Actions Completed
+1. **Backend (`src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`)**:
+   - Added `GET /api/superinvestors/stock-search?q=...` (`search_stock_across_superinvestors`), loading uncached 13F portfolios in parallel via `ThreadPoolExecutor` and returning matching positions/trades with estimated reporting-quarter price ranges (`est_price_min`, `est_price_max`), QoQ activity, and methodology disclaimer.
+2. **Frontend (`SuperinvestorsView.tsx`, `CompanyDrawer.tsx`, `types.ts`)**:
+   - Added `FIND HOLDERS / TRADES` search bar in `SuperinvestorsView.tsx` that filters the left superinvestor roster to matching managers, displays a cross-manager results table, and jumps directly to the selected manager on click.
+   - Added `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx` (cached per ticker in `tabCacheRef`) showing all tracked Superinvestors holding or trading the active stock along with shares, value, weight %, estimated quarterly price range, and SEC 13F link.
+3. **Verification**:
+   - Tested `/api/superinvestors/stock-search?q=AAPL` (4 matches: Joel Greenblatt `ADDED`, Warren Buffett / Tom Gayner / Li Lu `UNCHANGED`, `$280.70–$345.34`) and `BCC` (0 matches).
+   - `cd frontend && npm run build`: **Passed** (`1.40s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/SuperinvestorsView.tsx`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
 - **Date**: 2026-12-02
 - **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
@@ -1000,6 +1168,30 @@
 - `src/models/magic_formula.py`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
 - `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/FilingContentRenderer.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/SuperinvestorsView.tsx`
 - `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
+- **Date**: 2026-12-06
+- **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
+
+### Actions Completed
+1. **Backend (`src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`)**:
+   - Added `GET /api/superinvestors/stock-search?q=...` (`search_stock_across_superinvestors`), loading uncached 13F portfolios in parallel via `ThreadPoolExecutor` and returning matching positions/trades with estimated reporting-quarter price ranges (`est_price_min`, `est_price_max`), QoQ activity, and methodology disclaimer.
+2. **Frontend (`SuperinvestorsView.tsx`, `CompanyDrawer.tsx`, `types.ts`)**:
+   - Added `FIND HOLDERS / TRADES` search bar in `SuperinvestorsView.tsx` that filters the left superinvestor roster to matching managers, displays a cross-manager results table, and jumps directly to the selected manager on click.
+   - Added `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx` (cached per ticker in `tabCacheRef`) showing all tracked Superinvestors holding or trading the active stock along with shares, value, weight %, estimated quarterly price range, and SEC 13F link.
+3. **Verification**:
+   - Tested `/api/superinvestors/stock-search?q=AAPL` (4 matches: Joel Greenblatt `ADDED`, Warren Buffett / Tom Gayner / Li Lu `UNCHANGED`, `$280.70–$345.34`) and `BCC` (0 matches).
+   - `cd frontend && npm run build`: **Passed** (`1.40s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/SuperinvestorsView.tsx`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/LOGS/SESSION_LOG.md`
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).

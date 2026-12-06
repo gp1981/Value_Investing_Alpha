@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
+from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Optional, Tuple
 from datetime import date, timedelta
 import pandas as pd
@@ -9,6 +10,8 @@ from src.api.schemas.superinvestors import (
     SuperinvestorProfile,
     SuperinvestorHolding,
     SuperinvestorPortfolioResponse,
+    SuperinvestorStockMatch,
+    SuperinvestorStockSearchResponse,
 )
 
 router = APIRouter(prefix="/api/superinvestors", tags=["Superinvestors (13F)"])
@@ -168,6 +171,72 @@ def _extract_13f_df(filing) -> pd.DataFrame:
 def list_superinvestors():
     """Return curated roster of renowned Value Investing Superinvestors."""
     return SUPERINVESTORS
+
+
+@router.get("/stock-search", response_model=SuperinvestorStockSearchResponse)
+def search_stock_across_superinvestors(
+    q: str = Query(..., min_length=1, description="Ticker symbol or company/issuer name to search across all 13F portfolios"),
+):
+    """
+    Search all curated Superinvestors' latest 13F-HR portfolios for a stock ticker or issuer name.
+    Returns matching positions/trades with estimated reporting-quarter price ranges.
+    """
+    query_clean = q.strip()
+    q_low = query_clean.lower()
+
+    # Load any uncached superinvestors in parallel
+    missing_ciks = [s.cik for s in SUPERINVESTORS if s.cik not in _superinvestor_cache]
+    if missing_ciks:
+        def _safe_load(cik_val: str):
+            try:
+                return get_superinvestor_portfolio(cik_val)
+            except Exception:
+                return None
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            list(pool.map(_safe_load, missing_ciks))
+
+    matches: List[SuperinvestorStockMatch] = []
+    methodology_note: Optional[str] = None
+    for s in SUPERINVESTORS:
+        port = _superinvestor_cache.get(s.cik)
+        if not port:
+            continue
+        if not methodology_note and port.price_estimation_methodology:
+            methodology_note = port.price_estimation_methodology
+        for h in port.holdings:
+            t_str = (h.ticker or "").lower()
+            iss_str = (h.issuer or "").lower()
+            if (t_str and (t_str == q_low or q_low in t_str)) or (q_low in iss_str):
+                matches.append(SuperinvestorStockMatch(
+                    cik=port.cik,
+                    manager=port.manager,
+                    fund_name=port.fund_name,
+                    style=port.style,
+                    report_period=port.report_period,
+                    filing_date=port.filing_date,
+                    sec_url=port.sec_url,
+                    ticker=h.ticker,
+                    issuer=h.issuer,
+                    shares=h.shares,
+                    value_usd=h.value_usd,
+                    weight_pct=h.weight_pct,
+                    activity=h.activity,
+                    share_change_pct=h.share_change_pct,
+                    est_price_min=h.est_price_min,
+                    est_price_max=h.est_price_max,
+                    price_range_note=h.price_range_note,
+                ))
+
+    activity_rank = {"NEW": 0, "ADDED": 1, "REDUCED": 2, "UNCHANGED": 3, "HELD": 4}
+    matches.sort(key=lambda m: (activity_rank.get(m.activity, 5), -m.value_usd))
+
+    return SuperinvestorStockSearchResponse(
+        query=query_clean,
+        total_matches=len(matches),
+        price_estimation_methodology=methodology_note,
+        matches=matches,
+    )
 
 
 @router.get("/{cik}", response_model=SuperinvestorPortfolioResponse)

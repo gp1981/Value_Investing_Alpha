@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Users, ExternalLink, TrendingUp, ArrowUpRight, ArrowDownRight, Sparkles } from 'lucide-react';
-import { SuperinvestorProfile, SuperinvestorPortfolioResponse } from '../types';
+import { Users, ExternalLink, TrendingUp, ArrowUpRight, ArrowDownRight, Sparkles, Search, X } from 'lucide-react';
+import { SuperinvestorProfile, SuperinvestorPortfolioResponse, SuperinvestorStockSearchResponse } from '../types';
 
 interface SuperinvestorsViewProps {
   onSelectTicker: (ticker: string) => void;
@@ -20,6 +20,33 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [crossQuery, setCrossQuery] = useState<string>('');
+  const [crossResults, setCrossResults] = useState<SuperinvestorStockSearchResponse | null>(null);
+  const [isCrossSearching, setIsCrossSearching] = useState<boolean>(false);
+
+  const runCrossInvestorSearch = async () => {
+    const q = crossQuery.trim();
+    if (!q) {
+      setCrossResults(null);
+      return;
+    }
+    setIsCrossSearching(true);
+    try {
+      const res = await fetch(`/api/superinvestors/stock-search?q=${encodeURIComponent(q)}`);
+      if (res.ok) {
+        const d: SuperinvestorStockSearchResponse = await res.json();
+        setCrossResults(d);
+        if (d.matches.length > 0) {
+          setSelectedCik(d.matches[0].cik);
+          setSearchTerm(q);
+        }
+      }
+    } catch {
+      // ignore
+    } finally {
+      setIsCrossSearching(false);
+    }
+  };
 
   useEffect(() => {
     fetch('/api/superinvestors/list')
@@ -52,6 +79,11 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
       .finally(() => setIsLoading(false));
   }, [selectedCik]);
 
+  const matchedCiks = new Set((crossResults?.matches || []).map((m) => m.cik));
+  const visibleInvestors = crossResults
+    ? investors.filter((inv) => matchedCiks.has(inv.cik))
+    : investors;
+
   const activeProfile = investors.find((i) => i.cik === selectedCik);
   const filteredHoldings = (portfolio?.holdings || []).filter((h) => {
     if (!searchTerm.trim()) return true;
@@ -72,7 +104,12 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
           <span className="font-bold text-terminal-text tracking-wider">VALUE SUPERINVESTORS (13F)</span>
         </div>
         <div className="divide-y divide-terminal-border/40">
-          {investors.map((inv) => {
+          {visibleInvestors.length === 0 ? (
+            <div className="p-3 text-center text-terminal-muted text-[11px]">
+              No tracked superinvestors hold &quot;{crossResults?.query}&quot;.
+            </div>
+          ) : (
+            visibleInvestors.map((inv) => {
             const active = inv.cik === selectedCik;
             return (
               <button
@@ -94,7 +131,8 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
                 <div className="text-[10px] text-terminal-muted truncate mt-0.5">{inv.style}</div>
               </button>
             );
-          })}
+          })
+          )}
         </div>
       </div>
 
@@ -102,6 +140,92 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
       <div className="flex-1 flex flex-col overflow-hidden p-3 space-y-3 overflow-y-auto">
         <div className="px-3 py-1.5 rounded bg-terminal-card/70 border border-terminal-border text-[10.5px] text-terminal-muted">
           <span className="text-terminal-cyan font-bold">13F TRACKER:</span> Inspect latest quarterly US equity holdings &amp; QoQ changes of renowned value managers. Select a manager on the left; click any row with a ticker to open its full terminal analysis.
+        </div>
+
+        {/* Cross-Superinvestor Stock Search */}
+        <div className="bg-terminal-card border border-terminal-border rounded p-2.5 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-3.5 h-3.5 text-terminal-muted absolute left-2 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search stock across ALL 12 Superinvestors (ticker or company, e.g. BCC, AAPL, Boise)..."
+                value={crossQuery}
+                onChange={(e) => setCrossQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && runCrossInvestorSearch()}
+                className="w-full bg-terminal-bg border border-terminal-border rounded pl-7 pr-2 py-1 text-xs text-terminal-text placeholder-terminal-muted/70 focus:outline-none focus:border-terminal-cyan"
+              />
+            </div>
+            <button
+              onClick={runCrossInvestorSearch}
+              disabled={isCrossSearching || !crossQuery.trim()}
+              className="px-3 py-1 rounded bg-terminal-cyan/90 hover:bg-terminal-cyan text-terminal-bg font-bold text-[11px] disabled:opacity-50"
+            >
+              {isCrossSearching ? 'SCANNING 13Fs...' : 'FIND HOLDERS / TRADES'}
+            </button>
+            {crossResults && (
+              <button
+                onClick={() => {
+                  setCrossResults(null);
+                  setCrossQuery('');
+                  setSearchTerm('');
+                }}
+                className="flex items-center gap-1 px-2 py-1 rounded border border-terminal-border text-terminal-muted hover:text-terminal-text text-[11px]"
+              >
+                <X className="w-3 h-3" /> CLEAR
+              </button>
+            )}
+          </div>
+          {crossResults && (
+            <div className="border-t border-terminal-border/50 pt-2">
+              <div className="text-[10.5px] text-terminal-cyan font-bold mb-1">
+                {crossResults.total_matches} SUPERINVESTOR MATCH(ES) FOR &quot;{crossResults.query.toUpperCase()}&quot; (CLICK TO JUMP)
+              </div>
+              {crossResults.total_matches === 0 ? (
+                <div className="text-[11px] text-terminal-muted">
+                  None of the 12 tracked superinvestors reported a position or trade in &quot;{crossResults.query}&quot; in their latest 13F-HR.
+                </div>
+              ) : (
+                <div className="max-h-40 overflow-y-auto border border-terminal-border rounded bg-terminal-bg">
+                  <table className="w-full text-[10.5px] tabular-numbers border-collapse">
+                    <thead>
+                      <tr className="bg-terminal-panel border-b border-terminal-border text-terminal-muted">
+                        <th className="py-1 px-2 text-left">MANAGER</th>
+                        <th className="py-1 px-2 text-left">TICKER</th>
+                        <th className="py-1 px-2 text-left">ISSUER</th>
+                        <th className="py-1 px-2 text-right">SHARES</th>
+                        <th className="py-1 px-2 text-right">EST. PRICE RANGE</th>
+                        <th className="py-1 px-2 text-right">ACTIVITY</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-terminal-border/30">
+                      {crossResults.matches.map((m, idx) => (
+                        <tr
+                          key={`${m.cik}-${idx}`}
+                          onClick={() => {
+                            setSelectedCik(m.cik);
+                            setSearchTerm(m.ticker || crossResults.query);
+                          }}
+                          className="hover:bg-terminal-card cursor-pointer"
+                        >
+                          <td className="py-1 px-2 font-bold text-terminal-green">{m.manager}</td>
+                          <td className="py-1 px-2 text-terminal-cyan font-bold">{m.ticker || '—'}</td>
+                          <td className="py-1 px-2 text-terminal-text truncate max-w-[180px]">{m.issuer}</td>
+                          <td className="py-1 px-2 text-right text-terminal-muted">{m.shares.toLocaleString()}</td>
+                          <td className="py-1 px-2 text-right text-amber-300/90 whitespace-nowrap">
+                            {m.est_price_min != null && m.est_price_max != null
+                              ? `$${m.est_price_min.toFixed(2)} – $${m.est_price_max.toFixed(2)}`
+                              : 'Unavailable'}
+                          </td>
+                          <td className="py-1 px-2 text-right font-bold">{m.activity}{m.share_change_pct != null && m.activity !== 'UNCHANGED' ? ` (${m.share_change_pct > 0 ? '+' : ''}${m.share_change_pct}%)` : ''}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </div>
         {activeProfile?.note && (
           <div className="px-3 py-1.5 rounded bg-amber-950/30 border border-amber-700/40 text-amber-300 text-[11px]">
