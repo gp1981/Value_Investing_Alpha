@@ -428,6 +428,36 @@
 
 ---
 
+## Session 12 - Issues `#16` & `#8`: Balance Sheet Order, FCFF (`CFO - CapEx`), TSR, TCE/Excess Cash & 13F Trade Price Range
+- **Date**: 2026-12-06
+- **Goal**: Review recent Firebase Auth & Cloud Run commits (`117eb36`, `84dcf7b`, `86130c1`), resolve GitHub Issue `#16`, document Excess Cash in `MethodologyView.tsx`, and implement Issue `#8` (Estimated 13F Trade Price Range).
+
+### Actions Completed
+1. **Issue `#16` (`Fixes and improvements`)**:
+   - **Filings & `Item 1` Tables**: Confirmed `BBC` (`ETFis Series Trust I`) has `0` `10-K` filings (`BCC` has `15`); updated empty-filings wording in `CompanyDrawer.tsx` and merged standalone `$` / `%` table cells in `FilingContentRenderer.tsx`.
+   - **Balance Sheet Ordering (`src/api/routes/company.py`)**: Added `_reorder_balance_sheet()` so **Liabilities** (Current + Long-Term Liabilities subcategories & synthesized subtotals) render before **Stockholders' Equity** (`BCC` verified).
+   - **FCFF = `CFO - CapEx`**: Updated `_build_derived_fcff_report()`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `MethodologyView.tsx`, and `docs/METHODOLOGY.md` (removing double subtraction of interest/taxes; `BCC` FY 2025 = `$12.72M`), and included SBC + Working Capital change context rows.
+   - **TSR Formula (`src/engine/horizon_metrics.py`)**: Updated `_compute_trs_from_yfinance()` to `(Market Cap End - Market Cap Beginning + Total Dividends Issued) / Market Cap Beginning` using historical share counts and CF dividends.
+   - **TCE & Excess Cash (`src/models/magic_formula.py`, `MethodologyView.tsx`, `docs/METHODOLOGY.md`)**: Updated TCE to `Total Assets - Intangibles - Excess Cash - Current Liabilities + Short-Term Debt`, and added the **Excess Cash (for TCE)** formula card to `MethodologyView.tsx`.
+   - **`$/Share` Reference Row (`CompanyDrawer.tsx`)**: Added `Shares Outstanding (Period-End / Diluted)` row at top of `STATEMENTS`.
+2. **Issue `#8` (`Add Estimated Trade Price Range to the Superinvestor Table`)**:
+   - Added `_fetch_quarter_price_ranges()` in `src/api/routes/superinvestors.py` using batch `yfinance` daily Low–High over the 90-day 13F reporting period, with in-memory cache `_quarter_price_cache`.
+   - Updated `src/api/schemas/superinvestors.py`, `frontend/src/types.ts`, and `frontend/src/components/SuperinvestorsView.tsx` with `EST. PRICE RANGE (MIN–MAX)` column, `(Est.)` tag, methodology disclaimer, and `Unavailable` fallback.
+3. **Verification & GitHub**:
+   - Closed GitHub issues `#16` and `#8`.
+   - `cd frontend && npm run build`: **Passed** (`1.33s`).
+   - `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped, 0 failed**.
+
+### Files Touched
+- `src/models/magic_formula.py`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/FilingContentRenderer.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/SuperinvestorsView.tsx`
+- `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
 - **Date**: 2026-12-02
 - **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
@@ -468,6 +498,36 @@
 
 ### Immediate Next Step
 - Push `main` to GitHub (`git push origin main`), enable GitHub Pages (**Settings → Pages → `main` / `/docs`**), and connect Cloud Run using `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`. Proceed to Issue `#8` or `#6` next.
+
+---
+
+## Session 12 - Issues `#16` & `#8`: Balance Sheet Order, FCFF (`CFO - CapEx`), TSR, TCE/Excess Cash & 13F Trade Price Range
+- **Date**: 2026-12-06
+- **Goal**: Review recent Firebase Auth & Cloud Run commits (`117eb36`, `84dcf7b`, `86130c1`), resolve GitHub Issue `#16`, document Excess Cash in `MethodologyView.tsx`, and implement Issue `#8` (Estimated 13F Trade Price Range).
+
+### Actions Completed
+1. **Issue `#16` (`Fixes and improvements`)**:
+   - **Filings & `Item 1` Tables**: Confirmed `BBC` (`ETFis Series Trust I`) has `0` `10-K` filings (`BCC` has `15`); updated empty-filings wording in `CompanyDrawer.tsx` and merged standalone `$` / `%` table cells in `FilingContentRenderer.tsx`.
+   - **Balance Sheet Ordering (`src/api/routes/company.py`)**: Added `_reorder_balance_sheet()` so **Liabilities** (Current + Long-Term Liabilities subcategories & synthesized subtotals) render before **Stockholders' Equity** (`BCC` verified).
+   - **FCFF = `CFO - CapEx`**: Updated `_build_derived_fcff_report()`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `MethodologyView.tsx`, and `docs/METHODOLOGY.md` (removing double subtraction of interest/taxes; `BCC` FY 2025 = `$12.72M`), and included SBC + Working Capital change context rows.
+   - **TSR Formula (`src/engine/horizon_metrics.py`)**: Updated `_compute_trs_from_yfinance()` to `(Market Cap End - Market Cap Beginning + Total Dividends Issued) / Market Cap Beginning` using historical share counts and CF dividends.
+   - **TCE & Excess Cash (`src/models/magic_formula.py`, `MethodologyView.tsx`, `docs/METHODOLOGY.md`)**: Updated TCE to `Total Assets - Intangibles - Excess Cash - Current Liabilities + Short-Term Debt`, and added the **Excess Cash (for TCE)** formula card to `MethodologyView.tsx`.
+   - **`$/Share` Reference Row (`CompanyDrawer.tsx`)**: Added `Shares Outstanding (Period-End / Diluted)` row at top of `STATEMENTS`.
+2. **Issue `#8` (`Add Estimated Trade Price Range to the Superinvestor Table`)**:
+   - Added `_fetch_quarter_price_ranges()` in `src/api/routes/superinvestors.py` using batch `yfinance` daily Low–High over the 90-day 13F reporting period, with in-memory cache `_quarter_price_cache`.
+   - Updated `src/api/schemas/superinvestors.py`, `frontend/src/types.ts`, and `frontend/src/components/SuperinvestorsView.tsx` with `EST. PRICE RANGE (MIN–MAX)` column, `(Est.)` tag, methodology disclaimer, and `Unavailable` fallback.
+3. **Verification & GitHub**:
+   - Closed GitHub issues `#16` and `#8`.
+   - `cd frontend && npm run build`: **Passed** (`1.33s`).
+   - `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped, 0 failed**.
+
+### Files Touched
+- `src/models/magic_formula.py`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/FilingContentRenderer.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/SuperinvestorsView.tsx`
+- `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
 
 ---
 
@@ -516,6 +576,36 @@
 
 ---
 
+## Session 12 - Issues `#16` & `#8`: Balance Sheet Order, FCFF (`CFO - CapEx`), TSR, TCE/Excess Cash & 13F Trade Price Range
+- **Date**: 2026-12-06
+- **Goal**: Review recent Firebase Auth & Cloud Run commits (`117eb36`, `84dcf7b`, `86130c1`), resolve GitHub Issue `#16`, document Excess Cash in `MethodologyView.tsx`, and implement Issue `#8` (Estimated 13F Trade Price Range).
+
+### Actions Completed
+1. **Issue `#16` (`Fixes and improvements`)**:
+   - **Filings & `Item 1` Tables**: Confirmed `BBC` (`ETFis Series Trust I`) has `0` `10-K` filings (`BCC` has `15`); updated empty-filings wording in `CompanyDrawer.tsx` and merged standalone `$` / `%` table cells in `FilingContentRenderer.tsx`.
+   - **Balance Sheet Ordering (`src/api/routes/company.py`)**: Added `_reorder_balance_sheet()` so **Liabilities** (Current + Long-Term Liabilities subcategories & synthesized subtotals) render before **Stockholders' Equity** (`BCC` verified).
+   - **FCFF = `CFO - CapEx`**: Updated `_build_derived_fcff_report()`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `MethodologyView.tsx`, and `docs/METHODOLOGY.md` (removing double subtraction of interest/taxes; `BCC` FY 2025 = `$12.72M`), and included SBC + Working Capital change context rows.
+   - **TSR Formula (`src/engine/horizon_metrics.py`)**: Updated `_compute_trs_from_yfinance()` to `(Market Cap End - Market Cap Beginning + Total Dividends Issued) / Market Cap Beginning` using historical share counts and CF dividends.
+   - **TCE & Excess Cash (`src/models/magic_formula.py`, `MethodologyView.tsx`, `docs/METHODOLOGY.md`)**: Updated TCE to `Total Assets - Intangibles - Excess Cash - Current Liabilities + Short-Term Debt`, and added the **Excess Cash (for TCE)** formula card to `MethodologyView.tsx`.
+   - **`$/Share` Reference Row (`CompanyDrawer.tsx`)**: Added `Shares Outstanding (Period-End / Diluted)` row at top of `STATEMENTS`.
+2. **Issue `#8` (`Add Estimated Trade Price Range to the Superinvestor Table`)**:
+   - Added `_fetch_quarter_price_ranges()` in `src/api/routes/superinvestors.py` using batch `yfinance` daily Low–High over the 90-day 13F reporting period, with in-memory cache `_quarter_price_cache`.
+   - Updated `src/api/schemas/superinvestors.py`, `frontend/src/types.ts`, and `frontend/src/components/SuperinvestorsView.tsx` with `EST. PRICE RANGE (MIN–MAX)` column, `(Est.)` tag, methodology disclaimer, and `Unavailable` fallback.
+3. **Verification & GitHub**:
+   - Closed GitHub issues `#16` and `#8`.
+   - `cd frontend && npm run build`: **Passed** (`1.33s`).
+   - `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped, 0 failed**.
+
+### Files Touched
+- `src/models/magic_formula.py`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/FilingContentRenderer.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/SuperinvestorsView.tsx`
+- `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
 - **Date**: 2026-12-02
 - **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
@@ -556,6 +646,36 @@
 
 ### Immediate Next Step
 - Push `main` to GitHub (`git push origin main`), enable GitHub Pages (**Settings → Pages → `main` / `/docs`**), and connect Cloud Run using `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`. Proceed to Issue `#8` or `#6` next.
+
+---
+
+## Session 12 - Issues `#16` & `#8`: Balance Sheet Order, FCFF (`CFO - CapEx`), TSR, TCE/Excess Cash & 13F Trade Price Range
+- **Date**: 2026-12-06
+- **Goal**: Review recent Firebase Auth & Cloud Run commits (`117eb36`, `84dcf7b`, `86130c1`), resolve GitHub Issue `#16`, document Excess Cash in `MethodologyView.tsx`, and implement Issue `#8` (Estimated 13F Trade Price Range).
+
+### Actions Completed
+1. **Issue `#16` (`Fixes and improvements`)**:
+   - **Filings & `Item 1` Tables**: Confirmed `BBC` (`ETFis Series Trust I`) has `0` `10-K` filings (`BCC` has `15`); updated empty-filings wording in `CompanyDrawer.tsx` and merged standalone `$` / `%` table cells in `FilingContentRenderer.tsx`.
+   - **Balance Sheet Ordering (`src/api/routes/company.py`)**: Added `_reorder_balance_sheet()` so **Liabilities** (Current + Long-Term Liabilities subcategories & synthesized subtotals) render before **Stockholders' Equity** (`BCC` verified).
+   - **FCFF = `CFO - CapEx`**: Updated `_build_derived_fcff_report()`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `MethodologyView.tsx`, and `docs/METHODOLOGY.md` (removing double subtraction of interest/taxes; `BCC` FY 2025 = `$12.72M`), and included SBC + Working Capital change context rows.
+   - **TSR Formula (`src/engine/horizon_metrics.py`)**: Updated `_compute_trs_from_yfinance()` to `(Market Cap End - Market Cap Beginning + Total Dividends Issued) / Market Cap Beginning` using historical share counts and CF dividends.
+   - **TCE & Excess Cash (`src/models/magic_formula.py`, `MethodologyView.tsx`, `docs/METHODOLOGY.md`)**: Updated TCE to `Total Assets - Intangibles - Excess Cash - Current Liabilities + Short-Term Debt`, and added the **Excess Cash (for TCE)** formula card to `MethodologyView.tsx`.
+   - **`$/Share` Reference Row (`CompanyDrawer.tsx`)**: Added `Shares Outstanding (Period-End / Diluted)` row at top of `STATEMENTS`.
+2. **Issue `#8` (`Add Estimated Trade Price Range to the Superinvestor Table`)**:
+   - Added `_fetch_quarter_price_ranges()` in `src/api/routes/superinvestors.py` using batch `yfinance` daily Low–High over the 90-day 13F reporting period, with in-memory cache `_quarter_price_cache`.
+   - Updated `src/api/schemas/superinvestors.py`, `frontend/src/types.ts`, and `frontend/src/components/SuperinvestorsView.tsx` with `EST. PRICE RANGE (MIN–MAX)` column, `(Est.)` tag, methodology disclaimer, and `Unavailable` fallback.
+3. **Verification & GitHub**:
+   - Closed GitHub issues `#16` and `#8`.
+   - `cd frontend && npm run build`: **Passed** (`1.33s`).
+   - `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped, 0 failed**.
+
+### Files Touched
+- `src/models/magic_formula.py`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/FilingContentRenderer.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/SuperinvestorsView.tsx`
+- `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
 
 ---
 
@@ -635,6 +755,36 @@
 
 ---
 
+## Session 12 - Issues `#16` & `#8`: Balance Sheet Order, FCFF (`CFO - CapEx`), TSR, TCE/Excess Cash & 13F Trade Price Range
+- **Date**: 2026-12-06
+- **Goal**: Review recent Firebase Auth & Cloud Run commits (`117eb36`, `84dcf7b`, `86130c1`), resolve GitHub Issue `#16`, document Excess Cash in `MethodologyView.tsx`, and implement Issue `#8` (Estimated 13F Trade Price Range).
+
+### Actions Completed
+1. **Issue `#16` (`Fixes and improvements`)**:
+   - **Filings & `Item 1` Tables**: Confirmed `BBC` (`ETFis Series Trust I`) has `0` `10-K` filings (`BCC` has `15`); updated empty-filings wording in `CompanyDrawer.tsx` and merged standalone `$` / `%` table cells in `FilingContentRenderer.tsx`.
+   - **Balance Sheet Ordering (`src/api/routes/company.py`)**: Added `_reorder_balance_sheet()` so **Liabilities** (Current + Long-Term Liabilities subcategories & synthesized subtotals) render before **Stockholders' Equity** (`BCC` verified).
+   - **FCFF = `CFO - CapEx`**: Updated `_build_derived_fcff_report()`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `MethodologyView.tsx`, and `docs/METHODOLOGY.md` (removing double subtraction of interest/taxes; `BCC` FY 2025 = `$12.72M`), and included SBC + Working Capital change context rows.
+   - **TSR Formula (`src/engine/horizon_metrics.py`)**: Updated `_compute_trs_from_yfinance()` to `(Market Cap End - Market Cap Beginning + Total Dividends Issued) / Market Cap Beginning` using historical share counts and CF dividends.
+   - **TCE & Excess Cash (`src/models/magic_formula.py`, `MethodologyView.tsx`, `docs/METHODOLOGY.md`)**: Updated TCE to `Total Assets - Intangibles - Excess Cash - Current Liabilities + Short-Term Debt`, and added the **Excess Cash (for TCE)** formula card to `MethodologyView.tsx`.
+   - **`$/Share` Reference Row (`CompanyDrawer.tsx`)**: Added `Shares Outstanding (Period-End / Diluted)` row at top of `STATEMENTS`.
+2. **Issue `#8` (`Add Estimated Trade Price Range to the Superinvestor Table`)**:
+   - Added `_fetch_quarter_price_ranges()` in `src/api/routes/superinvestors.py` using batch `yfinance` daily Low–High over the 90-day 13F reporting period, with in-memory cache `_quarter_price_cache`.
+   - Updated `src/api/schemas/superinvestors.py`, `frontend/src/types.ts`, and `frontend/src/components/SuperinvestorsView.tsx` with `EST. PRICE RANGE (MIN–MAX)` column, `(Est.)` tag, methodology disclaimer, and `Unavailable` fallback.
+3. **Verification & GitHub**:
+   - Closed GitHub issues `#16` and `#8`.
+   - `cd frontend && npm run build`: **Passed** (`1.33s`).
+   - `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped, 0 failed**.
+
+### Files Touched
+- `src/models/magic_formula.py`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/FilingContentRenderer.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/SuperinvestorsView.tsx`
+- `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
 - **Date**: 2026-12-02
 - **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
@@ -675,6 +825,36 @@
 
 ### Immediate Next Step
 - Push `main` to GitHub (`git push origin main`), enable GitHub Pages (**Settings → Pages → `main` / `/docs`**), and connect Cloud Run using `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`. Proceed to Issue `#8` or `#6` next.
+
+---
+
+## Session 12 - Issues `#16` & `#8`: Balance Sheet Order, FCFF (`CFO - CapEx`), TSR, TCE/Excess Cash & 13F Trade Price Range
+- **Date**: 2026-12-06
+- **Goal**: Review recent Firebase Auth & Cloud Run commits (`117eb36`, `84dcf7b`, `86130c1`), resolve GitHub Issue `#16`, document Excess Cash in `MethodologyView.tsx`, and implement Issue `#8` (Estimated 13F Trade Price Range).
+
+### Actions Completed
+1. **Issue `#16` (`Fixes and improvements`)**:
+   - **Filings & `Item 1` Tables**: Confirmed `BBC` (`ETFis Series Trust I`) has `0` `10-K` filings (`BCC` has `15`); updated empty-filings wording in `CompanyDrawer.tsx` and merged standalone `$` / `%` table cells in `FilingContentRenderer.tsx`.
+   - **Balance Sheet Ordering (`src/api/routes/company.py`)**: Added `_reorder_balance_sheet()` so **Liabilities** (Current + Long-Term Liabilities subcategories & synthesized subtotals) render before **Stockholders' Equity** (`BCC` verified).
+   - **FCFF = `CFO - CapEx`**: Updated `_build_derived_fcff_report()`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `MethodologyView.tsx`, and `docs/METHODOLOGY.md` (removing double subtraction of interest/taxes; `BCC` FY 2025 = `$12.72M`), and included SBC + Working Capital change context rows.
+   - **TSR Formula (`src/engine/horizon_metrics.py`)**: Updated `_compute_trs_from_yfinance()` to `(Market Cap End - Market Cap Beginning + Total Dividends Issued) / Market Cap Beginning` using historical share counts and CF dividends.
+   - **TCE & Excess Cash (`src/models/magic_formula.py`, `MethodologyView.tsx`, `docs/METHODOLOGY.md`)**: Updated TCE to `Total Assets - Intangibles - Excess Cash - Current Liabilities + Short-Term Debt`, and added the **Excess Cash (for TCE)** formula card to `MethodologyView.tsx`.
+   - **`$/Share` Reference Row (`CompanyDrawer.tsx`)**: Added `Shares Outstanding (Period-End / Diluted)` row at top of `STATEMENTS`.
+2. **Issue `#8` (`Add Estimated Trade Price Range to the Superinvestor Table`)**:
+   - Added `_fetch_quarter_price_ranges()` in `src/api/routes/superinvestors.py` using batch `yfinance` daily Low–High over the 90-day 13F reporting period, with in-memory cache `_quarter_price_cache`.
+   - Updated `src/api/schemas/superinvestors.py`, `frontend/src/types.ts`, and `frontend/src/components/SuperinvestorsView.tsx` with `EST. PRICE RANGE (MIN–MAX)` column, `(Est.)` tag, methodology disclaimer, and `Unavailable` fallback.
+3. **Verification & GitHub**:
+   - Closed GitHub issues `#16` and `#8`.
+   - `cd frontend && npm run build`: **Passed** (`1.33s`).
+   - `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped, 0 failed**.
+
+### Files Touched
+- `src/models/magic_formula.py`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/FilingContentRenderer.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/SuperinvestorsView.tsx`
+- `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
 
 ---
 
@@ -723,6 +903,36 @@
 
 ---
 
+## Session 12 - Issues `#16` & `#8`: Balance Sheet Order, FCFF (`CFO - CapEx`), TSR, TCE/Excess Cash & 13F Trade Price Range
+- **Date**: 2026-12-06
+- **Goal**: Review recent Firebase Auth & Cloud Run commits (`117eb36`, `84dcf7b`, `86130c1`), resolve GitHub Issue `#16`, document Excess Cash in `MethodologyView.tsx`, and implement Issue `#8` (Estimated 13F Trade Price Range).
+
+### Actions Completed
+1. **Issue `#16` (`Fixes and improvements`)**:
+   - **Filings & `Item 1` Tables**: Confirmed `BBC` (`ETFis Series Trust I`) has `0` `10-K` filings (`BCC` has `15`); updated empty-filings wording in `CompanyDrawer.tsx` and merged standalone `$` / `%` table cells in `FilingContentRenderer.tsx`.
+   - **Balance Sheet Ordering (`src/api/routes/company.py`)**: Added `_reorder_balance_sheet()` so **Liabilities** (Current + Long-Term Liabilities subcategories & synthesized subtotals) render before **Stockholders' Equity** (`BCC` verified).
+   - **FCFF = `CFO - CapEx`**: Updated `_build_derived_fcff_report()`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `MethodologyView.tsx`, and `docs/METHODOLOGY.md` (removing double subtraction of interest/taxes; `BCC` FY 2025 = `$12.72M`), and included SBC + Working Capital change context rows.
+   - **TSR Formula (`src/engine/horizon_metrics.py`)**: Updated `_compute_trs_from_yfinance()` to `(Market Cap End - Market Cap Beginning + Total Dividends Issued) / Market Cap Beginning` using historical share counts and CF dividends.
+   - **TCE & Excess Cash (`src/models/magic_formula.py`, `MethodologyView.tsx`, `docs/METHODOLOGY.md`)**: Updated TCE to `Total Assets - Intangibles - Excess Cash - Current Liabilities + Short-Term Debt`, and added the **Excess Cash (for TCE)** formula card to `MethodologyView.tsx`.
+   - **`$/Share` Reference Row (`CompanyDrawer.tsx`)**: Added `Shares Outstanding (Period-End / Diluted)` row at top of `STATEMENTS`.
+2. **Issue `#8` (`Add Estimated Trade Price Range to the Superinvestor Table`)**:
+   - Added `_fetch_quarter_price_ranges()` in `src/api/routes/superinvestors.py` using batch `yfinance` daily Low–High over the 90-day 13F reporting period, with in-memory cache `_quarter_price_cache`.
+   - Updated `src/api/schemas/superinvestors.py`, `frontend/src/types.ts`, and `frontend/src/components/SuperinvestorsView.tsx` with `EST. PRICE RANGE (MIN–MAX)` column, `(Est.)` tag, methodology disclaimer, and `Unavailable` fallback.
+3. **Verification & GitHub**:
+   - Closed GitHub issues `#16` and `#8`.
+   - `cd frontend && npm run build`: **Passed** (`1.33s`).
+   - `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped, 0 failed**.
+
+### Files Touched
+- `src/models/magic_formula.py`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/FilingContentRenderer.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/SuperinvestorsView.tsx`
+- `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 11 (Part 6) - Per-Period Share Count Fix for `$/Share` Statements
 - **Date**: 2026-12-02
 - **Goal**: Verify and fix `$/Share` calculations in `FINANCIALS (MULTI-YEAR)` so every annual and quarterly period divides by that exact fiscal period's share count.
@@ -763,3 +973,33 @@
 
 ### Immediate Next Step
 - Push `main` to GitHub (`git push origin main`), enable GitHub Pages (**Settings → Pages → `main` / `/docs`**), and connect Cloud Run using `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`. Proceed to Issue `#8` or `#6` next.
+
+---
+
+## Session 12 - Issues `#16` & `#8`: Balance Sheet Order, FCFF (`CFO - CapEx`), TSR, TCE/Excess Cash & 13F Trade Price Range
+- **Date**: 2026-12-06
+- **Goal**: Review recent Firebase Auth & Cloud Run commits (`117eb36`, `84dcf7b`, `86130c1`), resolve GitHub Issue `#16`, document Excess Cash in `MethodologyView.tsx`, and implement Issue `#8` (Estimated 13F Trade Price Range).
+
+### Actions Completed
+1. **Issue `#16` (`Fixes and improvements`)**:
+   - **Filings & `Item 1` Tables**: Confirmed `BBC` (`ETFis Series Trust I`) has `0` `10-K` filings (`BCC` has `15`); updated empty-filings wording in `CompanyDrawer.tsx` and merged standalone `$` / `%` table cells in `FilingContentRenderer.tsx`.
+   - **Balance Sheet Ordering (`src/api/routes/company.py`)**: Added `_reorder_balance_sheet()` so **Liabilities** (Current + Long-Term Liabilities subcategories & synthesized subtotals) render before **Stockholders' Equity** (`BCC` verified).
+   - **FCFF = `CFO - CapEx`**: Updated `_build_derived_fcff_report()`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `MethodologyView.tsx`, and `docs/METHODOLOGY.md` (removing double subtraction of interest/taxes; `BCC` FY 2025 = `$12.72M`), and included SBC + Working Capital change context rows.
+   - **TSR Formula (`src/engine/horizon_metrics.py`)**: Updated `_compute_trs_from_yfinance()` to `(Market Cap End - Market Cap Beginning + Total Dividends Issued) / Market Cap Beginning` using historical share counts and CF dividends.
+   - **TCE & Excess Cash (`src/models/magic_formula.py`, `MethodologyView.tsx`, `docs/METHODOLOGY.md`)**: Updated TCE to `Total Assets - Intangibles - Excess Cash - Current Liabilities + Short-Term Debt`, and added the **Excess Cash (for TCE)** formula card to `MethodologyView.tsx`.
+   - **`$/Share` Reference Row (`CompanyDrawer.tsx`)**: Added `Shares Outstanding (Period-End / Diluted)` row at top of `STATEMENTS`.
+2. **Issue `#8` (`Add Estimated Trade Price Range to the Superinvestor Table`)**:
+   - Added `_fetch_quarter_price_ranges()` in `src/api/routes/superinvestors.py` using batch `yfinance` daily Low–High over the 90-day 13F reporting period, with in-memory cache `_quarter_price_cache`.
+   - Updated `src/api/schemas/superinvestors.py`, `frontend/src/types.ts`, and `frontend/src/components/SuperinvestorsView.tsx` with `EST. PRICE RANGE (MIN–MAX)` column, `(Est.)` tag, methodology disclaimer, and `Unavailable` fallback.
+3. **Verification & GitHub**:
+   - Closed GitHub issues `#16` and `#8`.
+   - `cd frontend && npm run build`: **Passed** (`1.33s`).
+   - `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped, 0 failed**.
+
+### Files Touched
+- `src/models/magic_formula.py`, `src/engine/horizon_metrics.py`, `src/api/routes/screener.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`, `src/api/schemas/superinvestors.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/FilingContentRenderer.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/SuperinvestorsView.tsx`
+- `docs/METHODOLOGY.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).

@@ -28,9 +28,14 @@ const FORMULAS = [
         notes: 'Pre-tax operating yield relative to Enterprise Value (falls back to Market Cap if EV ≤ 0).',
       },
       {
+        name: 'Excess Cash (for TCE)',
+        formula: 'Excess Cash = max(0, Cash & Equivalents − Industry Median(Cash/Revenue) × Revenue)',
+        notes: 'Batch screener uses the 4-digit SIC peer median Cash/Revenue ratio (global median if <3 peers); single-company lookup defaults Industry Ratio to 0 (all cash treated as excess).',
+      },
+      {
         name: 'Tangible Capital Employed (TCE)',
-        formula: 'TCE = Total Assets − Goodwill & Intangibles − Cash & Equivalents',
-        notes: 'Net working capital plus net fixed operating assets.',
+        formula: 'TCE = Total Assets − Intangible Assets − Excess Cash − Current Liabilities + Short-Term Debt',
+        notes: 'Net working capital plus net fixed operating assets (excluding excess cash and intangibles, adding back short-term interest-bearing debt).',
       },
       {
         name: 'Return on Capital (ROC)',
@@ -81,13 +86,13 @@ const FORMULAS = [
     items: [
       {
         name: 'Free Cash Flow to Firm (FCFF)',
-        formula: 'FCFF = CFO − Interest Expense × (1 − Effective Tax Rate) − CapEx',
-        notes: 'Effective Tax Rate = Income Tax / Pretax Income (clamped 0%–35%, fallback 25%).',
+        formula: 'FCFF = CFO − CapEx',
+        notes: 'Cash flow available to lenders and shareholders; interest and taxes are already reflected in Cash Flow from Operations (CFO).',
       },
       {
         name: 'FCFF Payback (TTM & 5Y Avg)',
         formula: 'MC / FCFF = Market Capitalization / FCFF (Years)',
-        notes: 'Estimated years of unlevered free cash flow required to pay back current market cap.',
+        notes: 'Estimated years of free cash flow required to pay back current market cap.',
       },
       {
         name: 'ROIC (Invested Capital Definition)',
@@ -95,9 +100,9 @@ const FORMULAS = [
         notes: 'After-tax operating return on net working capital + net PP&E across TTM, 3Y, 5Y, and 10Y.',
       },
       {
-        name: 'Total Return to Shareholders (TRS)',
-        formula: 'TRS (%) = [(P_end − P_start) / P_start] + [Σ Dividends / P_start]',
-        notes: 'Decomposes shareholder return into price appreciation % plus cumulative dividend yield %.',
+        name: 'Total Shareholder Return (TSR)',
+        formula: 'TSR (%) = (Market Cap End − Market Cap Beginning + Total Dividends Issued) / Market Cap Beginning',
+        notes: 'Measures total equity return including buybacks/dilution and cash dividends over TTM, 3Y, 5Y, and 10Y horizons.',
       },
     ],
   },

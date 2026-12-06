@@ -314,6 +314,9 @@ export interface SuperinvestorHolding {
   weight_pct: number;
   activity: string;
   share_change_pct?: number | null;
+  est_price_min?: number | null;
+  est_price_max?: number | null;
+  price_range_note?: string | null;
 }
 
 export interface SuperinvestorPortfolioResponse {
@@ -328,5 +331,6 @@ export interface SuperinvestorPortfolioResponse {
   holdings_count: number;
   sec_url: string;
   holdings: SuperinvestorHolding[];
+  price_estimation_methodology?: string | null;
   source: string;
 }

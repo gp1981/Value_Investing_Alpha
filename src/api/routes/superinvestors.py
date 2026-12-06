@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
+from datetime import date, timedelta
 import pandas as pd
+import yfinance as yf
 import edgar
 
 from src.api.schemas.superinvestors import (
@@ -12,6 +14,63 @@ from src.api.schemas.superinvestors import (
 router = APIRouter(prefix="/api/superinvestors", tags=["Superinvestors (13F)"])
 
 _superinvestor_cache: Dict[str, SuperinvestorPortfolioResponse] = {}
+_quarter_price_cache: Dict[Tuple[str, str], Tuple[Optional[float], Optional[float]]] = {}
+
+
+def _fetch_quarter_price_ranges(tickers: List[str], report_period: str) -> Dict[str, Tuple[Optional[float], Optional[float]]]:
+    """
+    Batch-fetch daily Low/High price ranges from yfinance over the 13F reporting quarter
+    ending on `report_period`. Returns {ticker: (min_low, max_high)}.
+    """
+    clean_tickers = sorted({t.strip().upper().replace(".", "-") for t in tickers if t and t.strip()})
+    if not clean_tickers or not report_period:
+        return {}
+
+    try:
+        end_dt = date.fromisoformat(report_period[:10])
+    except Exception:
+        return {}
+    start_dt = end_dt - timedelta(days=92)
+    end_inclusive = end_dt + timedelta(days=1)
+
+    out: Dict[str, Tuple[Optional[float], Optional[float]]] = {}
+    to_fetch: List[str] = []
+    for t in clean_tickers:
+        key = (t, report_period[:10])
+        if key in _quarter_price_cache:
+            out[t] = _quarter_price_cache[key]
+        else:
+            to_fetch.append(t)
+
+    if to_fetch:
+        try:
+            df = yf.download(
+                tickers=to_fetch[:50],
+                start=start_dt.isoformat(),
+                end=end_inclusive.isoformat(),
+                progress=False,
+                group_by="ticker",
+                threads=True,
+                auto_adjust=False,
+            )
+            if df is not None and not df.empty:
+                for t in to_fetch[:50]:
+                    lo_val, hi_val = None, None
+                    try:
+                        sub = df if len(to_fetch[:50]) == 1 else (df[t] if t in df.columns.get_level_values(0) else None)
+                        if sub is not None and not sub.empty and "Low" in sub.columns and "High" in sub.columns:
+                            lows = sub["Low"].dropna()
+                            highs = sub["High"].dropna()
+                            if not lows.empty and not highs.empty:
+                                lo_val = round(float(lows.min()), 2)
+                                hi_val = round(float(highs.max()), 2)
+                    except Exception:
+                        lo_val, hi_val = None, None
+                    _quarter_price_cache[(t, report_period[:10])] = (lo_val, hi_val)
+                    out[t] = (lo_val, hi_val)
+        except Exception:
+            pass
+    return out
 
 SUPERINVESTORS: List[SuperinvestorProfile] = [
     SuperinvestorProfile(
@@ -188,6 +247,14 @@ def get_superinvestor_portfolio(cik: str):
             multiplier = 1000.0
         total_val = raw_total * multiplier
 
+        report_period_str = str(getattr(latest, "report_date", "") or "")
+        raw_tickers = [
+            str(r[ticker_col]).strip()
+            for _, r in df_agg.head(100).iterrows()
+            if ticker_col and pd.notnull(r[ticker_col]) and str(r[ticker_col]).strip() not in ("", "None", "nan", "N/A")
+        ]
+        price_ranges = _fetch_quarter_price_ranges(raw_tickers, report_period_str)
+
         holdings: List[SuperinvestorHolding] = []
         for _, row in df_agg.head(100).iterrows():
             val_usd = float(row[val_col] or 0.0) * multiplier
@@ -216,6 +283,10 @@ def get_superinvestor_portfolio(cik: str):
                     else:
                         activity = "UNCHANGED"
 
+            norm_t = ticker_val.upper().replace(".", "-") if ticker_val else ""
+            p_min, p_max = price_ranges.get(norm_t, (None, None))
+            p_note = f"Est. {report_period_str[:10]} Qtr (yfinance Low–High)" if (p_min is not None and p_max is not None) else "Unavailable"
+
             holdings.append(SuperinvestorHolding(
                 cusip=cusip,
                 ticker=ticker_val,
@@ -225,6 +296,9 @@ def get_superinvestor_portfolio(cik: str):
                 weight_pct=weight,
                 activity=activity,
                 share_change_pct=change_pct,
+                est_price_min=p_min,
+                est_price_max=p_max,
+                price_range_note=p_note,
             ))
 
         res = SuperinvestorPortfolioResponse(
@@ -233,12 +307,16 @@ def get_superinvestor_portfolio(cik: str):
             fund_name=getattr(comp, "name", None) or profile.fund_name,
             style=profile.style,
             filing_date=str(getattr(latest, "filing_date", "") or ""),
-            report_period=str(getattr(latest, "report_date", "") or ""),
+            report_period=report_period_str,
             previous_report_period=prev_period,
             total_value_usd=total_val,
             holdings_count=len(df_agg),
             sec_url=str(getattr(latest, "url", getattr(latest, "homepage_url", "")) or ""),
             holdings=holdings,
+            price_estimation_methodology=(
+                f"Estimated Min–Max share prices reflect daily Low–High market prices (via yfinance) across the 90-day reporting period ending {report_period_str[:10] or 'quarter-end'}. "
+                "Form 13F discloses quarter-end holdings only, not exact trade dates or confirmed execution prices."
+            ),
         )
         _superinvestor_cache[clean_cik] = res
         return res

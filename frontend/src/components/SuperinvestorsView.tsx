@@ -162,6 +162,12 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
             </div>
 
             {/* Holdings Table */}
+            {portfolio.price_estimation_methodology && (
+              <div className="px-3 py-1.5 rounded bg-terminal-panel border border-terminal-border/80 text-[10.5px] text-terminal-muted">
+                <span className="text-amber-300 font-bold">ESTIMATED PRICE METHODOLOGY: </span>
+                {portfolio.price_estimation_methodology}
+              </div>
+            )}
             <div className="border border-terminal-border rounded bg-terminal-card overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-[11px] tabular-numbers border-collapse">
@@ -173,6 +179,9 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
                       <th className="py-1.5 px-2.5 text-right">WEIGHT %</th>
                       <th className="py-1.5 px-2.5 text-right">MARKET VALUE</th>
                       <th className="py-1.5 px-2.5 text-right">SHARES</th>
+                      <th className="py-1.5 px-2.5 text-right" title="Estimated Min–Max share price during reporting quarter (yfinance Low–High, not confirmed trade price)">
+                        EST. PRICE RANGE (MIN–MAX)
+                      </th>
                       <th className="py-1.5 px-2.5 text-right">QoQ ACTIVITY</th>
                     </tr>
                   </thead>
@@ -193,6 +202,19 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
                         <td className="py-1 px-2.5 text-right font-bold text-terminal-cyan">{h.weight_pct.toFixed(2)}%</td>
                         <td className="py-1 px-2.5 text-right text-terminal-text">{formatMoney(h.value_usd)}</td>
                         <td className="py-1 px-2.5 text-right text-terminal-muted">{h.shares.toLocaleString()}</td>
+                        <td
+                          className="py-1 px-2.5 text-right whitespace-nowrap"
+                          title={h.price_range_note || 'Unavailable'}
+                        >
+                          {h.est_price_min != null && h.est_price_max != null ? (
+                            <span className="text-amber-300/90">
+                              ${h.est_price_min.toFixed(2)} – ${h.est_price_max.toFixed(2)}{' '}
+                              <span className="text-[9px] text-terminal-muted">(Est.)</span>
+                            </span>
+                          ) : (
+                            <span className="text-terminal-muted text-[10px]">Unavailable</span>
+                          )}
+                        </td>
                         <td className="py-1 px-2.5 text-right">
                           {h.activity === 'NEW' && (
                             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-600/50 text-[10px] font-bold">

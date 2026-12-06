@@ -869,7 +869,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                   <span className="font-bold text-terminal-cyan text-[11px]">
                     MULTI-HORIZON TRS, ROIC &amp; FCFF PAYBACK (TTM / 3Y / 5Y / 10Y)
                   </span>
-                  <span className="text-[10px] text-terminal-muted">TRS = Price % + Div Yield %</span>
+                  <span className="text-[10px] text-terminal-muted">TSR = (MC_end − MC_start + Divs) / MC_start</span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-[10.5px] tabular-numbers border-collapse">
@@ -1113,7 +1113,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
 
               {(!data.filings || filteredFilings.length === 0) ? (
                 <div className="py-4 text-center text-terminal-muted text-[10px]">
-                  No {filingFilter} filings found in local SEC repository.
+                  No {filingFilter} filings found in SEC EDGAR / local repository.
                 </div>
               ) : (
                 <div className="max-h-56 overflow-y-auto divide-y divide-terminal-border/30 text-[10px]">
@@ -1486,6 +1486,29 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                         </tr>
                       </thead>
                     <tbody className="divide-y divide-terminal-border/20">
+                      {/* Reference Row: Exact Shares Outstanding used for $/Share calculation */}
+                      <tr className="bg-cyan-950/20 border-b border-cyan-700/40 text-cyan-200 font-semibold">
+                        <td
+                          className="sticky left-0 z-10 bg-terminal-panel py-1 px-3 text-left truncate max-w-[250px] border-r border-cyan-700/40"
+                          title="Shares Outstanding (Period-End / Diluted) used as $/Share denominator"
+                        >
+                          Shares Outstanding (Period-End / Diluted)
+                        </td>
+                        {currentStatementReport.periods.map((period) => {
+                          const cleanP = period.replace(' (TTM)', '');
+                          const sh =
+                            (period === 'TTM' ? statements?.latest_floating_shares : undefined) ||
+                            statements?.shares_by_period?.[cleanP] ||
+                            statements?.latest_floating_shares ||
+                            data?.shares_outstanding ||
+                            null;
+                          return (
+                            <td key={`sh-${period}`} className="py-1 px-3 text-right whitespace-nowrap text-cyan-300">
+                              {sh != null ? `${formatCurrencyCompact(sh).replace('$', '')} sh` : '—'}
+                            </td>
+                          );
+                        })}
+                      </tr>
                       {currentStatementReport.rows.map((row, idx) => {
                         const indentPx = Math.min(row.depth * 14, 48);
                         const isHeader = row.is_abstract;

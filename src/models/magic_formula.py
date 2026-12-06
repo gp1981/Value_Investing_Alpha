@@ -46,20 +46,20 @@ class MagicFormulaModel:
         
     def calculate_tangible_capital_employed(self, fs: FinancialStatement, industry_median_ratio: float = 0.0) -> float:
         """
-        Tangible Capital Employed = Total Assets - Goodwill/Intangibles - Cash
-        
+        Tangible Capital Employed = Total Assets - Goodwill/Intangibles - Excess Cash - Current Liabilities + Short-Term Debt
         """
-        total_debt = (fs.short_term_debt or 0) + (fs.long_term_debt or 0)
-        nibl = (fs.total_liabilities or 0) - total_debt
-        
-        excess_cash = self.calculate_excess_cash(fs, industry_median_ratio) # Not used in the below calculation
-        
-        tangible_capital = (fs.total_assets or 0) - (fs.goodwill_and_intangible_assets or 0) - fs.cash_and_equivalents
+        excess_cash = self.calculate_excess_cash(fs, industry_median_ratio)
+        tangible_capital = (
+            (fs.total_assets or 0)
+            - (fs.goodwill_and_intangible_assets or 0)
+            - excess_cash
+            - (fs.current_liabilities or 0)
+            + (fs.short_term_debt or 0)
+        )
 
         if tangible_capital <= 0:
-            # return positive value if negative tangible capital
             return 1000
-        
+
         return tangible_capital
 
     def calculate_roc(self, fs: FinancialStatement, md: MarketData, industry_median_ratio: float = 0.0) -> float:

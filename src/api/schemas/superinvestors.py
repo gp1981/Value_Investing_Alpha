@@ -21,6 +21,9 @@ class SuperinvestorHolding(BaseModel):
     weight_pct: float = Field(default=0.0, description="Portfolio allocation %")
     activity: str = Field(default="HELD", description="QoQ activity: NEW, ADDED, REDUCED, UNCHANGED, HELD")
     share_change_pct: Optional[float] = Field(default=None, description="QoQ share count % change")
+    est_price_min: Optional[float] = Field(default=None, description="Estimated minimum share price during reporting quarter (yfinance Low)")
+    est_price_max: Optional[float] = Field(default=None, description="Estimated maximum share price during reporting quarter (yfinance High)")
+    price_range_note: Optional[str] = Field(default=None, description="Estimation note or Unavailable")
 
 
 class SuperinvestorPortfolioResponse(BaseModel):
@@ -36,4 +39,5 @@ class SuperinvestorPortfolioResponse(BaseModel):
     holdings_count: int = 0
     sec_url: str = ""
     holdings: List[SuperinvestorHolding] = Field(default_factory=list)
+    price_estimation_methodology: Optional[str] = Field(default=None, description="Methodology disclaimer for estimated 13F trade price ranges")
     source: str = "SEC EDGAR 13F-HR"

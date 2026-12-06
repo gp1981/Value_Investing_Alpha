@@ -429,6 +429,169 @@ def get_company_details(
     _company_cache[clean_ticker] = res
     return res
 
+def _reorder_balance_sheet(bs_rep: Optional[StatementReport]) -> Optional[StatementReport]:
+    """
+    Ensure US-GAAP Balance Sheet ordering:
+      1. Assets (Current + Non-Current + Total Assets)
+      2. Liabilities (Current Liabilities + Long-Term Liabilities subcategories & totals)
+      3. Stockholders' Equity (after Liabilities) + Total Liabilities & Equity
+    """
+    if not bs_rep or not bs_rep.rows:
+        return bs_rep
+
+    assets_rows: List[StatementRow] = []
+    curr_liab_rows: List[StatementRow] = []
+    lt_liab_rows: List[StatementRow] = []
+    total_liab_row: Optional[StatementRow] = None
+    equity_rows: List[StatementRow] = []
+    total_l_and_e_row: Optional[StatementRow] = None
+
+    in_equity_block = False
+    in_liab_block = False
+
+    for r in bs_rep.rows:
+        c_low = (r.concept or "").lower()
+        l_low = (r.label or "").lower()
+
+        # Skip top wrapper abstract so we emit clean section order
+        if c_low == "liabilitiesandstockholdersequityabstract":
+            in_liab_block = True
+            continue
+        if "liabilitiesandstockholdersequity" in c_low or ("liabilities and" in l_low and "equity" in l_low and r.is_total):
+            total_l_and_e_row = r
+            continue
+
+        # Equity rows
+        is_eq = (
+            "stockholdersequity" in c_low
+            or "equity" in c_low
+            or "retainedearnings" in c_low
+            or "preferredstock" in c_low
+            or "commonstock" in c_low
+            or "additionalpaidincapital" in c_low
+            or "treasurystock" in c_low
+            or "accumulatedothercomprehensive" in c_low
+            or "minorityinterest" in c_low
+            or "noncontrolling" in c_low
+        )
+        if is_eq and "liabilities" not in c_low:
+            in_equity_block = True
+            equity_rows.append(r)
+            continue
+
+        # Total Liabilities row
+        if c_low == "liabilities" or (l_low in ("total liabilities", "liabilities") and r.is_total):
+            total_liab_row = r
+            continue
+
+        # Current vs Non-current Liabilities
+        is_liab = (
+            "liabilit" in c_low
+            or "liabilit" in l_low
+            or "payable" in c_low
+            or "debt" in c_low
+            or "lease" in c_low and "asset" not in c_low and "rightofuse" not in c_low
+            or "deferredrevenue" in c_low
+            or "accrued" in c_low
+            or "commercialpaper" in c_low
+        )
+        if is_liab:
+            in_equity_block = False
+            if "noncurrent" in c_low or "longterm" in c_low or "non-current" in l_low or "long-term" in l_low:
+                lt_liab_rows.append(r)
+            else:
+                curr_liab_rows.append(r)
+            continue
+
+        if in_equity_block and r.is_abstract:
+            equity_rows.append(r)
+        elif in_liab_block and not is_eq and "asset" not in c_low and "goodwill" not in c_low and "intangible" not in c_low and "inventory" not in c_low and "cash" not in c_low and "receivable" not in c_low and "property" not in c_low:
+            lt_liab_rows.append(r)
+        else:
+            in_equity_block = False
+            assets_rows.append(r)
+
+    # Synthesize Long-Term Liabilities header & subtotal if subcategories exist without a total
+    lt_section: List[StatementRow] = []
+    if lt_liab_rows:
+        has_lt_header = any(r.is_abstract and ("noncurrent" in r.concept.lower() or "non-current" in r.label.lower() or "long-term" in r.label.lower()) for r in lt_liab_rows)
+        if not has_lt_header:
+            lt_section.append(StatementRow(
+                concept="LiabilitiesNoncurrentAbstract",
+                label="Non-current / Long-term liabilities:",
+                depth=1,
+                is_abstract=True,
+                values={p: None for p in bs_rep.periods},
+            ))
+        lt_section.extend(lt_liab_rows)
+        has_lt_total = any(r.concept.lower() == "liabilitiesnoncurrent" or ("non-current liabilities" in r.label.lower() and r.is_total) for r in lt_liab_rows)
+        if not has_lt_total:
+            lt_totals: Dict[str, Optional[float]] = {}
+            for p in bs_rep.periods:
+                vals = [float(r.values[p]) for r in lt_liab_rows if not r.is_abstract and r.values.get(p) is not None]
+                lt_totals[p] = round(sum(vals), 2) if vals else None
+            lt_section.append(StatementRow(
+                concept="Derived_LiabilitiesNoncurrent",
+                label="Total Long-Term Liabilities [SUBTOTAL]",
+                depth=1,
+                is_total=True,
+                is_derived=True,
+                values=lt_totals,
+            ))
+
+    # Synthesize Total Liabilities if missing
+    liab_all = curr_liab_rows + lt_section
+    if liab_all and total_liab_row is None:
+        curr_tot_row = next((r for r in curr_liab_rows if r.concept.lower() == "liabilitiescurrent"), None)
+        lt_tot_row = next((r for r in lt_section if r.concept.lower() in ("liabilitiesnoncurrent", "derived_liabilitiesnoncurrent")), None)
+        if curr_tot_row or lt_tot_row:
+            tot_liab_vals: Dict[str, Optional[float]] = {}
+            for p in bs_rep.periods:
+                c_v = curr_tot_row.values.get(p) if curr_tot_row else None
+                l_v = lt_tot_row.values.get(p) if lt_tot_row else None
+                if c_v is not None or l_v is not None:
+                    tot_liab_vals[p] = round((c_v or 0.0) + (l_v or 0.0), 2)
+                else:
+                    tot_liab_vals[p] = None
+            total_liab_row = StatementRow(
+                concept="Derived_Liabilities",
+                label="Total Liabilities [SUBTOTAL]",
+                depth=0,
+                is_total=True,
+                is_derived=True,
+                values=tot_liab_vals,
+            )
+
+    ordered: List[StatementRow] = []
+    ordered.extend(assets_rows)
+    if liab_all:
+        ordered.append(StatementRow(
+            concept="LiabilitiesAbstract",
+            label="LIABILITIES",
+            depth=0,
+            is_abstract=True,
+            values={p: None for p in bs_rep.periods},
+        ))
+        ordered.extend(liab_all)
+        if total_liab_row:
+            ordered.append(total_liab_row)
+    if equity_rows:
+        has_eq_header = any(r.is_abstract and "equity" in r.label.lower() for r in equity_rows)
+        if not has_eq_header:
+            ordered.append(StatementRow(
+                concept="StockholdersEquityAbstract",
+                label="STOCKHOLDERS' EQUITY",
+                depth=0,
+                is_abstract=True,
+                values={p: None for p in bs_rep.periods},
+            ))
+        ordered.extend(equity_rows)
+    if total_l_and_e_row:
+        ordered.append(total_l_and_e_row)
+
+    return StatementReport(periods=bs_rep.periods, rows=ordered)
+
+
 def _find_row_values(report: Optional[StatementReport], keywords: tuple) -> Dict[str, Optional[float]]:
     """Return {period: val} for the first non-abstract, non-empty row matching any keyword."""
     if not report or not report.rows:
@@ -585,46 +748,43 @@ def _build_derived_fcff_report(
     market_cap: Optional[float],
     annual_fcff_5y_avg: Optional[float] = None,
 ) -> Optional[StatementReport]:
-    """Build line-by-line Derived FCFF section (Methodology Sec. 4) across all periods."""
+    """
+    Build line-by-line Derived FCFF section (Methodology Sec. 4) across all periods:
+      FCFF = CFO - CapEx
+    (Interest and taxes are already reflected in Cash Flow from Operations, CFO.)
+    Also surfaces Stock-Based Compensation and Working Capital change context from CF.
+    """
     if not cf_rep or not cf_rep.periods:
         return None
     periods = list(cf_rep.periods)
     cfo_map = _find_row_values(cf_rep, ("netcashprovidedbyusedinoperatingactivities", "net cash provided by (used in) operating activities", "operating activities"))
     capex_map = _find_row_values(cf_rep, ("paymentstoacquirepropertyplantandequipment", "property, plant, and equipment", "capital expenditure"))
-    ebit_map = _find_row_values(is_rep, ("operatingincomeloss", "derivedebit", "operating income"))
-    int_map = _find_row_values(is_rep, ("interestexpense", "interest expense"))
-    tax_map = _find_row_values(is_rep, ("incometaxexpense", "income tax"))
+    sbc_map = _find_row_values(cf_rep, ("sharebasedcompensation", "share-based payment"))
+    inv_chg_map = _find_row_values(cf_rep, ("increasedecreaseininventories", "inventories"))
+    ar_chg_map = _find_row_values(cf_rep, ("increasedecreaseinaccountsreceivable", "accounts receivable"))
+    ap_chg_map = _find_row_values(cf_rep, ("increasedecreaseinaccountspayable", "accounts payable"))
 
     cfo_vals: Dict[str, Optional[float]] = {}
-    int_vals: Dict[str, Optional[float]] = {}
-    tax_rate_vals: Dict[str, Optional[float]] = {}
-    tax_adj_vals: Dict[str, Optional[float]] = {}
     capex_vals: Dict[str, Optional[float]] = {}
+    sbc_vals: Dict[str, Optional[float]] = {}
+    wc_vals: Dict[str, Optional[float]] = {}
     fcff_vals: Dict[str, Optional[float]] = {}
     fcff_list: List[float] = []
 
     for p in periods:
         cfo = cfo_map.get(p)
         capex = abs(capex_map[p]) if capex_map.get(p) is not None else 0.0
-        ebit = ebit_map.get(p)
-        intr = abs(int_map[p]) if int_map.get(p) is not None else 0.0
-        tax_exp = tax_map.get(p)
+        sbc = sbc_map.get(p)
+        wc_parts = [m.get(p) for m in (inv_chg_map, ar_chg_map, ap_chg_map) if m.get(p) is not None]
+        wc_sum = round(sum(float(x) for x in wc_parts if x is not None), 2) if wc_parts else None
 
-        pretax = (ebit - intr) if ebit is not None else None
-        if pretax is not None and pretax > 0 and tax_exp is not None and tax_exp > 0:
-            eff_tax = max(0.0, min(0.35, tax_exp / pretax))
-        else:
-            eff_tax = 0.25
-
-        tax_adj = intr * (1.0 - eff_tax)
         cfo_vals[p] = round(cfo, 2) if cfo is not None else None
-        int_vals[p] = round(intr, 2)
-        tax_rate_vals[p] = round(eff_tax * 100.0, 2)
-        tax_adj_vals[p] = round(tax_adj, 2)
         capex_vals[p] = round(capex, 2) if cfo is not None else None
+        sbc_vals[p] = round(sbc, 2) if sbc is not None else None
+        wc_vals[p] = wc_sum
 
         if cfo is not None:
-            fcff = round(cfo - tax_adj - capex, 2)
+            fcff = round(cfo - capex, 2)
             fcff_vals[p] = fcff
             fcff_list.append(fcff)
         else:
@@ -649,11 +809,10 @@ def _build_derived_fcff_report(
 
     rows = [
         StatementRow(concept="Derived_CFO", label="Cash Flow from Operations (CFO)", depth=0, is_derived=True, unit_type="currency", values=cfo_vals),
-        StatementRow(concept="Derived_Interest", label="Interest Expense", depth=1, is_derived=True, unit_type="currency", values=int_vals),
-        StatementRow(concept="Derived_TaxRate", label="Effective Tax Rate (%)", depth=1, is_derived=True, unit_type="percent", values=tax_rate_vals),
-        StatementRow(concept="Derived_TaxAdjInt", label="After-Tax Interest Adj: Int × (1 − τ)", depth=1, is_derived=True, unit_type="currency", values=tax_adj_vals),
-        StatementRow(concept="Derived_CapEx", label="Capital Expenditures (CapEx)", depth=1, is_derived=True, unit_type="currency", values=capex_vals),
-        StatementRow(concept="Derived_FCFF", label="Derived FCFF = CFO − Int(1−τ) − CapEx", depth=0, is_total=True, is_derived=True, unit_type="currency", values=fcff_vals),
+        StatementRow(concept="Derived_SBC_Note", label="  incl. Stock-Based Compensation (Non-Cash)", depth=1, is_derived=True, unit_type="currency", values=sbc_vals),
+        StatementRow(concept="Derived_WC_Note", label="  incl. Working Capital Changes (Inv/AR/AP)", depth=1, is_derived=True, unit_type="currency", values=wc_vals),
+        StatementRow(concept="Derived_CapEx", label="Less: Capital Expenditures (CapEx)", depth=0, is_derived=True, unit_type="currency", values=capex_vals),
+        StatementRow(concept="Derived_FCFF", label="Derived FCFF = CFO − CapEx", depth=0, is_total=True, is_derived=True, unit_type="currency", values=fcff_vals),
         StatementRow(concept="Derived_FCFF_5Y_Avg", label="FCFF 5-Year Average (Trailing 5 FY)", depth=0, is_derived=True, unit_type="currency", values=fcff_5y_vals),
         StatementRow(concept="Derived_MarketCap", label="Market Capitalization (Current MC)", depth=0, is_derived=True, unit_type="currency", values=mc_vals),
     ]
@@ -744,7 +903,7 @@ def get_company_multiperiod_statements(
             except Exception:
                 return None
 
-        bs_report = _fetch_stmt(comp.balance_sheet, periods=periods)
+        bs_report = _reorder_balance_sheet(_fetch_stmt(comp.balance_sheet, periods=periods))
         is_report = _ensure_derived_ebit_row(_fetch_stmt(comp.income_statement, periods=periods))
         cf_report = _ensure_derived_capex_row(_fetch_stmt(comp.cash_flow_statement, periods=periods))
 
@@ -753,7 +912,7 @@ def get_company_multiperiod_statements(
         q_cf_report = None
         if include_quarterly:
             q_periods = min(periods * 4, 40)
-            q_bs_report = _fetch_stmt(comp.balance_sheet, periods=q_periods, annual=False)
+            q_bs_report = _reorder_balance_sheet(_fetch_stmt(comp.balance_sheet, periods=q_periods, annual=False))
             q_is_report = _ensure_derived_ebit_row(_fetch_stmt(comp.income_statement, periods=q_periods, annual=False))
             q_cf_report = _ensure_derived_capex_row(_fetch_stmt(comp.cash_flow_statement, periods=q_periods, annual=False))
 

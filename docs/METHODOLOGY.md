@@ -57,7 +57,7 @@ Measures operating efficiency on tangible operating assets deployed.
 $$\text{Return on Capital} = \frac{\text{EBIT}}{\text{Tangible Capital Employed (TCE)}}$$
 
 *   **Tangible Capital Employed (TCE)**:
-    $$\text{TCE} = \text{Total Assets} - \text{Goodwill \& Intangible Assets} - \text{Cash \& Cash Equivalents}$$
+    $$\text{TCE} = \text{Total Assets} - \text{Goodwill \& Intangible Assets} - \text{Excess Cash} - \text{Current Liabilities} + \text{Short-Term Interest-Bearing Debt}$$
     *   *Constraint Handling*: If $\text{TCE} \le 0$, it indicates extreme asset-light leverage or negative net tangible assets (e.g., companies funded entirely by trade credit); the model assigns a high ROC cap ($1,000\%$) to reflect infinite capital efficiency without divide-by-zero errors.
 
 ### 2.3 Industry-Aware Excess Cash Refinement

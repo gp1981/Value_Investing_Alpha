@@ -43,11 +43,24 @@ export const FilingContentRenderer: React.FC<FilingContentRendererProps> = ({ co
         // Skip separator rows like | --- | ---: |
         const isSeparator = /^\|[\s:-]+\|$/.test(tLine.replace(/\|/g, '|').replace(/[^|\s:-]/g, 'x')) && /^[|\s:-]+$/.test(tLine);
         if (!isSeparator) {
-          const cells = tLine
+          const rawCells = tLine
             .replace(/^\|/, '')
             .replace(/\|$/, '')
             .split('|')
             .map((c) => c.trim());
+          // Merge standalone '$' prefix or '%' suffix cells into adjacent value cells
+          const cells: string[] = [];
+          for (let ci = 0; ci < rawCells.length; ci++) {
+            const cur = rawCells[ci];
+            if (cur === '$' && ci + 1 < rawCells.length) {
+              cells.push(`$${rawCells[ci + 1]}`);
+              ci++;
+            } else if (cur === '%' && cells.length > 0) {
+              cells[cells.length - 1] = `${cells[cells.length - 1]}%`;
+            } else {
+              cells.push(cur);
+            }
+          }
           tableRows.push(cells);
         }
         i++;

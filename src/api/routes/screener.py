@@ -69,9 +69,9 @@ def _df_row_to_stock_item(row: dict, rank: int) -> ScreenerStockItem:
 
     raw_fcf = float(row.get("free_cash_flow", 0.0) or 0.0)
     if ocf != 0:
-        fcff_ttm = ocf - (interest_exp * (1.0 - eff_tax)) - abs(capex)
+        fcff_ttm = ocf - abs(capex)
     elif raw_fcf != 0:
-        fcff_ttm = raw_fcf - (interest_exp * (1.0 - eff_tax))
+        fcff_ttm = raw_fcf
     else:
         fcff_ttm = 0.0
 

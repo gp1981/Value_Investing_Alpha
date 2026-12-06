@@ -22,9 +22,17 @@ def _safe_num(val: Any) -> float:
         return 0.0
 
 
-def _compute_trs_from_yfinance(ticker: str) -> Dict[str, Tuple[Optional[float], Optional[float], Optional[float]]]:
+def _compute_trs_from_yfinance(
+    ticker: str,
+    market_cap_end: float = 0.0,
+    shares_by_year: Optional[Dict[int, float]] = None,
+    dividends_by_year: Optional[Dict[int, float]] = None,
+    fallback_shares: float = 0.0,
+) -> Dict[str, Tuple[Optional[float], Optional[float], Optional[float]]]:
     """
-    Return {horizon: (price_return_pct, dividend_yield_pct, total_return_pct)}
+    Return {horizon: (equity_growth_pct, dividend_yield_pct, total_shareholder_return_pct)}
+    using Market Cap & Dividends:
+      TSR = (Market Cap End - Market Cap Beginning + Total Dividends Issued) / Market Cap Beginning
     for horizons TTM (1Y), 3Y, 5Y, 10Y.
     """
     out: Dict[str, Tuple[Optional[float], Optional[float], Optional[float]]] = {
@@ -45,6 +53,8 @@ def _compute_trs_from_yfinance(ticker: str) -> Dict[str, Tuple[Optional[float], 
         p_end = float(hist["Close"].iloc[-1])
         end_dt = hist.index[-1]
         has_div = "Dividends" in hist.columns
+        s_map = shares_by_year or {}
+        d_map = dividends_by_year or {}
 
         for label, years in (("TTM", 1), ("3Y", 3), ("5Y", 5), ("10Y", 10)):
             cutoff = end_dt - pd.Timedelta(days=365 * years)
@@ -58,10 +68,26 @@ def _compute_trs_from_yfinance(ticker: str) -> Dict[str, Tuple[Optional[float], 
             p_start = float(sub["Close"].iloc[0])
             if p_start <= 0:
                 continue
-            price_ret = ((p_end - p_start) / p_start) * 100.0
-            div_sum = float(sub["Dividends"].sum()) if has_div else 0.0
-            div_ret = (div_sum / p_start) * 100.0
-            out[label] = (round(price_ret, 2), round(div_ret, 2), round(price_ret + div_ret, 2))
+
+            start_yr = sub.index[0].year
+            shares_start = s_map.get(start_yr) or (s_map[min(s_map.keys())] if s_map and start_yr < min(s_map.keys()) else None) or fallback_shares
+            mc_end = market_cap_end if market_cap_end > 0 else (p_end * fallback_shares if fallback_shares > 0 else 0.0)
+            mc_start = p_start * shares_start if shares_start > 0 else 0.0
+
+            if mc_end > 0 and mc_start > 0:
+                # Sum cash dividends paid from filings over [start_yr+1 .. end_dt.year], or scale per-share dividends
+                cf_divs = sum(abs(v) for yr, v in d_map.items() if start_yr < yr <= end_dt.year)
+                if cf_divs == 0 and has_div:
+                    div_ps = float(sub["Dividends"].sum())
+                    cf_divs = div_ps * shares_start
+                eq_ret = ((mc_end - mc_start) / mc_start) * 100.0
+                div_ret = (cf_divs / mc_start) * 100.0
+                out[label] = (round(eq_ret, 2), round(div_ret, 2), round(eq_ret + div_ret, 2))
+            else:
+                price_ret = ((p_end - p_start) / p_start) * 100.0
+                div_sum = float(sub["Dividends"].sum()) if has_div else 0.0
+                div_ret = (div_sum / p_start) * 100.0
+                out[label] = (round(price_ret, 2), round(div_ret, 2), round(price_ret + div_ret, 2))
     except Exception:
         pass
     return out
@@ -108,9 +134,9 @@ def compute_company_horizon_metrics(
 
     raw_fcf_ttm = _safe_num(fs_dict.get("free_cash_flow"))
     if ocf_ttm != 0:
-        fcff_ttm = ocf_ttm - (int_ttm * (1.0 - eff_tax_ttm)) - capex_ttm
+        fcff_ttm = ocf_ttm - capex_ttm
     elif raw_fcf_ttm != 0:
-        fcff_ttm = raw_fcf_ttm - (int_ttm * (1.0 - eff_tax_ttm))
+        fcff_ttm = raw_fcf_ttm
     else:
         fcff_ttm = None
 
@@ -124,13 +150,12 @@ def compute_company_horizon_metrics(
     ic_ttm = inv_ttm + ar_ttm - ap_ttm + nfa_ttm
     roic_ttm = round((ebit_ttm * (1.0 - eff_tax_ttm) / ic_ttm) * 100.0, 2) if ic_ttm > 0 and ebit_ttm != 0 else None
 
-    # Fetch TRS from yfinance
-    trs_map = _compute_trs_from_yfinance(ticker)
-
-    # Fetch up to 10 years of annual statements from edgartools for 3Y/5Y/10Y ROIC, Rev CAGR, FCFF 5Y Avg
+    # Fetch up to 10 years of annual statements from edgartools for 3Y/5Y/10Y ROIC, Rev CAGR, FCFF 5Y Avg, and TSR shares/dividends
     annual_fcff: List[float] = []
     annual_roic: List[float] = []
     annual_rev: List[float] = []
+    shares_by_year: Dict[int, float] = {}
+    dividends_by_year: Dict[int, float] = {}
     try:
         comp = edgar.Company(ticker)
         is_stmt = comp.income_statement(periods=10)
@@ -154,9 +179,11 @@ def compute_company_horizon_metrics(
             ebits = _extract_row_series(is_df, p_cols, ("operatingincomeloss",))
             ints = _extract_row_series(is_df, p_cols, ("interestexpense",))
             taxes = _extract_row_series(is_df, p_cols, ("incometaxexpense",))
+            shares_s = _extract_row_series(is_df, p_cols, ("weightedaveragenumberofdilutedsharesoutstanding", "weightedaveragenumberofsharesoutstandingbasic"))
 
             ocfs = _extract_row_series(cf_df, p_cols, ("netcashprovidedbyusedinoperatingactivities", "operatingactivities"))
             capexs = _extract_row_series(cf_df, p_cols, ("paymentstoacquirepropertyplantandequipment", "capitalexpenditures"))
+            divs_s = _extract_row_series(cf_df, p_cols, ("paymentsofdividends", "paymentsofordinarydividends"))
 
             invs = _extract_row_series(bs_df, p_cols, ("inventorynet", "inventories"))
             ars = _extract_row_series(bs_df, p_cols, ("accountsreceivable",))
@@ -164,6 +191,14 @@ def compute_company_horizon_metrics(
             nfas = _extract_row_series(bs_df, p_cols, ("propertyplantandequipmentnet",))
 
             for p in p_cols:
+                import re as _re
+                ym = _re.search(r"(20\d{2}|19\d{2})", str(p))
+                yr_int = int(ym.group(1)) if ym else None
+                if yr_int and shares_s.get(p, 0.0) > 0:
+                    shares_by_year[yr_int] = shares_s[p]
+                if yr_int and divs_s.get(p, 0.0) != 0:
+                    dividends_by_year[yr_int] = abs(divs_s[p])
+
                 r_val = revs.get(p, 0.0)
                 if r_val > 0:
                     annual_rev.append(r_val)
@@ -176,13 +211,23 @@ def compute_company_horizon_metrics(
                 oc = ocfs.get(p, 0.0)
                 cx = abs(capexs.get(p, 0.0))
                 if oc != 0:
-                    annual_fcff.append(oc - it * (1.0 - tx_rate) - cx)
+                    annual_fcff.append(oc - cx)
 
                 ic = invs.get(p, 0.0) + ars.get(p, 0.0) - aps.get(p, 0.0) + nfas.get(p, 0.0)
                 if ic > 0 and eb != 0:
                     annual_roic.append((eb * (1.0 - tx_rate) / ic) * 100.0)
     except Exception:
         pass
+
+    # Fetch Market Cap-based TSR from yfinance + historical shares/dividends
+    fallback_sh = _safe_num(fs_dict.get("shares_outstanding"))
+    trs_map = _compute_trs_from_yfinance(
+        ticker,
+        market_cap_end=market_cap,
+        shares_by_year=shares_by_year,
+        dividends_by_year=dividends_by_year,
+        fallback_shares=fallback_sh,
+    )
 
     # Require 5 full fiscal years of usable FCFF data; never fall back to TTM
     fcff_5y_avg = round(sum(annual_fcff[:5]) / 5.0, 2) if len(annual_fcff) >= 5 else None
