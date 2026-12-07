@@ -282,6 +282,43 @@ export interface GovernanceResponse {
   compensation_rows: Record<string, unknown>[];
 }
 
+export interface DebtProfileSummary {
+  short_term_debt: number;
+  long_term_debt: number;
+  total_debt: number;
+  total_liabilities: number;
+  debt_note_excerpts: string[];
+  covenant_maturity_excerpts: string[];
+  source_citation: string;
+}
+
+export interface CriticalAuditMatterItem {
+  title: string;
+  matter_summary: string;
+  audit_response: string;
+}
+
+export interface GovernanceLeadershipSummary {
+  ceo_is_chairman?: boolean | null;
+  role_status_label: string;
+  leadership_structure_note: string;
+  board_independence_note: string;
+  exec_comp_summary: string;
+  proxy_filing_date: string;
+  proxy_url: string;
+}
+
+export interface CriticalMattersResponse {
+  ticker: string;
+  ten_k_filing_date: string;
+  ten_k_accession: string;
+  ten_k_url: string;
+  debt_profile: DebtProfileSummary;
+  critical_audit_matters: CriticalAuditMatterItem[];
+  cam_source_citation: string;
+  leadership: GovernanceLeadershipSummary;
+}
+
 export interface FilingSearchHit {
   section: string;
   snippet: string;

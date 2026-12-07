@@ -41,7 +41,8 @@ import {
   FilingSearchResponse,
   NonRecurringResponse,
   SeasonalityResponse,
-  SuperinvestorStockSearchResponse
+  SuperinvestorStockSearchResponse,
+  CriticalMattersResponse
 } from '../types';
 import { FilingContentRenderer } from './FilingContentRenderer';
 
@@ -152,6 +153,11 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
   const [stockSuperinvestors, setStockSuperinvestors] = useState<SuperinvestorStockSearchResponse | null>(null);
   const [isStockSuperinvestorsLoading, setIsStockSuperinvestorsLoading] = useState<boolean>(false);
 
+  // Issue #7: Filing Critical Matters (Debt Profile, CAMs, CEO/Chairman Roles)
+  const [criticalMatters, setCriticalMatters] = useState<CriticalMattersResponse | null>(null);
+  const [isCriticalMattersLoading, setIsCriticalMattersLoading] = useState<boolean>(false);
+  const [showCriticalMatters, setShowCriticalMatters] = useState<boolean>(true);
+
   // In-Platform Filing Viewer State
   const [edgarForms, setEdgarForms] = useState<EdgarFormItem[]>([]);
   const [readerForm, setReaderForm] = useState<string>('ALL');
@@ -201,6 +207,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
     seasonalityData?: SeasonalityResponse | null;
     nonRecurringData?: NonRecurringResponse | null;
     stockSuperinvestors?: SuperinvestorStockSearchResponse | null;
+    criticalMatters?: CriticalMattersResponse | null;
     filingContent?: FilingContentResponse | null;
     readerFilings?: SECFilingItem[];
     selectedAccession?: string;
@@ -227,6 +234,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
       setSeasonalityData(null);
       setNonRecurringData(null);
       setStockSuperinvestors(null);
+      setCriticalMatters(null);
       setReaderFilings([]);
       return;
     }
@@ -241,6 +249,9 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
     setSeasonalityData(cached?.seasonalityData ?? null);
     setNonRecurringData(cached?.nonRecurringData ?? null);
     setStockSuperinvestors(cached?.stockSuperinvestors ?? null);
+    setCriticalMatters(cached?.criticalMatters ?? null);
+    setIsStockSuperinvestorsLoading(false);
+    setIsCriticalMattersLoading(false);
     setFilingContent(cached?.filingContent ?? null);
     setReaderFilings(cached?.readerFilings ?? []);
     setSelectedAccession(cached?.selectedAccession ?? '');
@@ -499,25 +510,59 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
 
   // Load Per-Stock Superinvestors (13F) when entering SUPERINVESTORS tab
   useEffect(() => {
-    if (activeMainTab === 'SUPERINVESTORS' && ticker && !stockSuperinvestors && !isStockSuperinvestorsLoading) {
-      let cancelled = false;
+    if (activeMainTab === 'SUPERINVESTORS' && ticker && !stockSuperinvestors) {
+      const targetTicker = ticker;
+      const controller = new AbortController();
       setIsStockSuperinvestorsLoading(true);
-      fetch(`/api/superinvestors/stock-search?q=${encodeURIComponent(ticker)}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: SuperinvestorStockSearchResponse | null) => {
-          if (cancelled || !d) return;
+      fetch(`/api/superinvestors/stock-search?q=${encodeURIComponent(targetTicker)}`, {
+        signal: controller.signal,
+      })
+        .then((r) => (r.ok ? r.json() : { query: targetTicker, total_matches: 0, matches: [] }))
+        .then((d: SuperinvestorStockSearchResponse) => {
+          updateTickerCache(targetTicker, { stockSuperinvestors: d });
           setStockSuperinvestors(d);
-          updateTickerCache(ticker, { stockSuperinvestors: d });
+        })
+        .catch((err) => {
+          if (err?.name !== 'AbortError') {
+            setStockSuperinvestors({ query: targetTicker, total_matches: 0, matches: [] });
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setIsStockSuperinvestorsLoading(false);
+          }
+        });
+      return () => {
+        controller.abort();
+      };
+    }
+  }, [activeMainTab, ticker, stockSuperinvestors]);
+
+  // Load Filing Critical Matters (Debt, CAMs, CEO/Chairman) when entering FILING_VIEWER
+  useEffect(() => {
+    if (activeMainTab === 'FILING_VIEWER' && ticker && !criticalMatters) {
+      const targetTicker = ticker;
+      const controller = new AbortController();
+      setIsCriticalMattersLoading(true);
+      fetch(`/api/company/${encodeURIComponent(targetTicker)}/critical-matters`, {
+        signal: controller.signal,
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: CriticalMattersResponse | null) => {
+          if (d) {
+            updateTickerCache(targetTicker, { criticalMatters: d });
+            setCriticalMatters(d);
+          }
         })
         .catch(() => {})
         .finally(() => {
-          if (!cancelled) setIsStockSuperinvestorsLoading(false);
+          if (!controller.signal.aborted) setIsCriticalMattersLoading(false);
         });
       return () => {
-        cancelled = true;
+        controller.abort();
       };
     }
-  }, [activeMainTab, ticker, stockSuperinvestors, isStockSuperinvestorsLoading]);
+  }, [activeMainTab, ticker, criticalMatters]);
 
   // Execute Redline Diff
   const runRedlineDiff = async () => {
@@ -1649,6 +1694,136 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
           <div className="space-y-3">
             <div className="px-3 py-1.5 rounded bg-terminal-card/70 border border-terminal-border text-[10.5px] text-terminal-muted">
               <span className="text-terminal-amber font-bold">FILING READER:</span> Filter filings by form &amp; timeframe, click a filing, then use the left bookmarks to jump to sections or inspect attachments.
+            </div>
+
+            {/* Issue #7: Filing Critical Matters (Debt & Leverage, CAMs, CEO/Chairman Roles) */}
+            <div className="border border-terminal-border rounded bg-terminal-card overflow-hidden">
+              <button
+                onClick={() => setShowCriticalMatters(!showCriticalMatters)}
+                className="w-full px-3 py-1.5 bg-terminal-bg border-b border-terminal-border flex items-center justify-between text-[10.5px] font-bold text-terminal-cyan hover:bg-terminal-card/60 transition-colors"
+              >
+                <span className="flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-terminal-amber" />
+                  <span>FILING CRITICAL MATTERS // DEBT PROFILE, CAMs &amp; CEO/CHAIRMAN ROLES</span>
+                </span>
+                <span className="text-[10px] text-terminal-muted">
+                  {isCriticalMattersLoading ? 'EXTRACTING...' : showCriticalMatters ? 'HIDE ▲' : 'SHOW ▼'}
+                </span>
+              </button>
+
+              {showCriticalMatters && (
+                <div className="p-3 space-y-3">
+                  {isCriticalMattersLoading && !criticalMatters ? (
+                    <div className="text-[11px] text-terminal-muted py-2">
+                      Extracting 10-K Debt/Covenant Notes, Critical Audit Matters (Item 8), and DEF 14A CEO/Chairman disclosures...
+                    </div>
+                  ) : !criticalMatters ? (
+                    <div className="text-[11px] text-terminal-muted py-1">
+                      Critical matter summary unavailable for {ticker}.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 text-[10.5px]">
+                      {/* Panel 1: Debt & Leverage Profile */}
+                      <div className="border border-rose-700/40 rounded bg-terminal-bg p-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between border-b border-terminal-border/60 pb-1">
+                          <span className="font-bold text-rose-300">1. DEBT &amp; LEVERAGE PROFILE</span>
+                          <span className="text-[9px] text-terminal-muted">{criticalMatters.debt_profile.source_citation}</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1 text-[10px] tabular-numbers">
+                          <div>ST Debt: <span className="text-terminal-text font-bold">{formatCurrencyCompact(criticalMatters.debt_profile.short_term_debt)}</span></div>
+                          <div>LT Debt: <span className="text-terminal-text font-bold">{formatCurrencyCompact(criticalMatters.debt_profile.long_term_debt)}</span></div>
+                          <div>Total Debt: <span className="text-rose-300 font-bold">{formatCurrencyCompact(criticalMatters.debt_profile.total_debt)}</span></div>
+                          <div>Total Liab: <span className="text-terminal-muted font-bold">{formatCurrencyCompact(criticalMatters.debt_profile.total_liabilities)}</span></div>
+                        </div>
+                        {criticalMatters.debt_profile.debt_note_excerpts.length > 0 && (
+                          <div className="space-y-1 pt-1 border-t border-terminal-border/40 text-terminal-muted max-h-28 overflow-y-auto">
+                            {criticalMatters.debt_profile.debt_note_excerpts.map((ex, i) => (
+                              <div key={i}>• {ex}</div>
+                            ))}
+                          </div>
+                        )}
+                        {criticalMatters.debt_profile.covenant_maturity_excerpts.length > 0 && (
+                          <div className="space-y-1 pt-1 border-t border-terminal-border/40 text-amber-200/80 max-h-24 overflow-y-auto">
+                            <div className="text-[9.5px] font-bold text-amber-300">COVENANTS &amp; MATURITIES:</div>
+                            {criticalMatters.debt_profile.covenant_maturity_excerpts.map((ex, i) => (
+                              <div key={i}>• {ex}</div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Panel 2: Critical Audit Matters (CAMs) */}
+                      <div className="border border-amber-700/40 rounded bg-terminal-bg p-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between border-b border-terminal-border/60 pb-1">
+                          <span className="font-bold text-amber-300">2. CRITICAL AUDIT MATTERS (CAMs)</span>
+                          <span className="text-[9px] text-terminal-muted">{criticalMatters.cam_source_citation}</span>
+                        </div>
+                        {criticalMatters.critical_audit_matters.length === 0 ? (
+                          <div className="text-terminal-muted">
+                            No Critical Audit Matters section detected in latest 10-K auditor&apos;s report (or issuer is exempt under PCAOB AS 3101).
+                          </div>
+                        ) : (
+                          <div className="space-y-2 max-h-56 overflow-y-auto">
+                            {criticalMatters.critical_audit_matters.map((cam, idx) => (
+                              <div key={idx} className="space-y-0.5 border-b border-terminal-border/30 pb-1.5 last:border-0">
+                                <div className="font-bold text-terminal-cyan">{cam.title}</div>
+                                <div className="text-terminal-text">{cam.matter_summary}</div>
+                                {cam.audit_response && (
+                                  <div className="text-terminal-muted">
+                                    <span className="text-emerald-400 font-semibold">Auditor Response: </span>
+                                    {cam.audit_response}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Panel 3: CEO & Chairman Roles (DEF 14A) */}
+                      <div className="border border-purple-700/40 rounded bg-terminal-bg p-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between border-b border-terminal-border/60 pb-1">
+                          <span className="font-bold text-purple-300">3. CEO &amp; CHAIRMAN ROLES</span>
+                          {criticalMatters.leadership.proxy_url && (
+                            <a href={criticalMatters.leadership.proxy_url} target="_blank" rel="noopener noreferrer" className="text-[9px] text-terminal-cyan hover:underline flex items-center gap-0.5">
+                              <span>DEF 14A ({criticalMatters.leadership.proxy_filing_date})</span>
+                              <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          )}
+                        </div>
+                        <div>
+                          <span
+                            className={`inline-block px-1.5 py-0.5 rounded text-[9.5px] font-bold border ${
+                              criticalMatters.leadership.ceo_is_chairman === false
+                                ? 'bg-emerald-950 text-emerald-300 border-emerald-600/50'
+                                : criticalMatters.leadership.ceo_is_chairman === true
+                                ? 'bg-amber-950 text-amber-300 border-amber-600/50'
+                                : 'bg-terminal-panel text-terminal-muted border-terminal-border'
+                            }`}
+                          >
+                            {criticalMatters.leadership.role_status_label}
+                          </span>
+                        </div>
+                        <div className="space-y-1 text-terminal-muted max-h-48 overflow-y-auto">
+                          {criticalMatters.leadership.leadership_structure_note && (
+                            <div><span className="text-terminal-text font-semibold">Leadership: </span>{criticalMatters.leadership.leadership_structure_note}</div>
+                          )}
+                          {criticalMatters.leadership.board_independence_note && (
+                            <div><span className="text-terminal-text font-semibold">Independence: </span>{criticalMatters.leadership.board_independence_note}</div>
+                          )}
+                          {criticalMatters.leadership.exec_comp_summary && (
+                            <div><span className="text-terminal-text font-semibold">Proxy Comp: </span>{criticalMatters.leadership.exec_comp_summary}</div>
+                          )}
+                          {!criticalMatters.leadership.leadership_structure_note &&
+                            !criticalMatters.leadership.board_independence_note && (
+                              <div>Open the DEF 14A link above or visit the 8-K &amp; Proxy tab for full leadership &amp; compensation tables.</div>
+                            )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
             {/* 1. Search & Filter Bar (Form Type + Period Preset / Date Range) */}
             <div className="bg-terminal-card p-3 rounded border border-terminal-border space-y-2.5">

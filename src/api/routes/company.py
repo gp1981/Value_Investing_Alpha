@@ -40,6 +40,10 @@ from src.api.schemas.company import (
     NonRecurringResponse,
     SeasonalityQuarterPoint,
     SeasonalityResponse,
+    DebtProfileSummary,
+    CriticalAuditMatterItem,
+    GovernanceLeadershipSummary,
+    CriticalMattersResponse,
 )
 from src.engine.horizon_metrics import compute_company_horizon_metrics
 from src.api.deps import get_integrator, get_sec_provider
@@ -1825,3 +1829,206 @@ def get_seasonality_analysis(ticker: str):
         return res
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Seasonality analysis failed: {str(e)}")
+
+
+_critical_matters_cache: Dict[str, CriticalMattersResponse] = {}
+
+
+def _clean_excerpt(txt: str) -> str:
+    txt = re.sub(r"[*_`#|>]+", " ", txt)
+    txt = txt.replace("\\.", ".").replace("\\(", "(").replace("\\)", ")")
+    return re.sub(r"\s+", " ", txt).strip()
+
+
+@router.get("/{ticker}/critical-matters", response_model=CriticalMattersResponse)
+def get_filing_critical_matters(
+    ticker: str,
+    integrator: DataIntegrator = Depends(get_integrator),
+):
+    """
+    Issue #7: Extract 3 critical filing intelligence panels for the individual stock view:
+      1. Debt & Leverage Profile (10-K BS + Item 7/8 debt, commitments & covenant notes)
+      2. Critical Audit Matters (10-K Item 8 Independent Auditor's Report)
+      3. CEO & Chairman Roles (DEF 14A Proxy leadership structure, independence & exec comp)
+    """
+    clean_ticker = ticker.upper().strip()
+    if clean_ticker in _critical_matters_cache:
+        return _critical_matters_cache[clean_ticker]
+
+    try:
+        comp = edgar.Company(clean_ticker)
+
+        # 1. Numeric debt figures from company cache or SECProvider (enrich=True)
+        st_debt = 0.0
+        lt_debt = 0.0
+        tot_liab = 0.0
+        try:
+            if clean_ticker in _company_cache:
+                fs_cached = _company_cache[clean_ticker].financial_statement
+                st_debt = float(fs_cached.get("short_term_debt") or 0.0)
+                lt_debt = float(fs_cached.get("long_term_debt") or 0.0)
+                tot_liab = float(fs_cached.get("total_liabilities") or 0.0)
+            else:
+                fs = integrator.sec.get_financials(clean_ticker, enrich=True)
+                if fs:
+                    st_debt = float(fs.short_term_debt or 0.0)
+                    lt_debt = float(fs.long_term_debt or 0.0)
+                    tot_liab = float(fs.total_liabilities or 0.0)
+        except Exception:
+            pass
+
+        ten_k_date = ""
+        ten_k_acc = ""
+        ten_k_url = ""
+        debt_excerpts: List[str] = []
+        cov_excerpts: List[str] = []
+        cam_items: List[CriticalAuditMatterItem] = []
+
+        filings_10k = comp.get_filings(form="10-K")
+        if filings_10k and len(filings_10k) > 0:
+            latest_k = filings_10k[0]
+            ten_k_date = str(getattr(latest_k, "filing_date", "") or "")
+            ten_k_acc = str(getattr(latest_k, "accession_number", getattr(latest_k, "accession_no", "")) or "")
+            ten_k_url = str(getattr(latest_k, "url", getattr(latest_k, "homepage_url", "")) or "")
+            obj_k = latest_k.obj()
+
+            sec7_txt = ""
+            sec8_txt = ""
+            if hasattr(obj_k, "section") and callable(obj_k.section):
+                try:
+                    s7 = obj_k.section("Item 7", strict=False)
+                    if s7 and hasattr(s7, "markdown"):
+                        sec7_txt = str(s7.markdown())
+                except Exception:
+                    pass
+                try:
+                    s8 = obj_k.section("Item 8", strict=False)
+                    if s8 and hasattr(s8, "markdown"):
+                        sec8_txt = str(s8.markdown())
+                except Exception:
+                    pass
+
+            combined_debt_txt = "\n".join([sec7_txt, sec8_txt])
+            for m in re.finditer(
+                r"([^.\n|]{0,90}(?:revolving credit|credit facility|senior notes|term loan|commercial paper|commitments and contingencies)[^.\n|]{0,160}\.)",
+                combined_debt_txt,
+                re.IGNORECASE,
+            ):
+                ex = _clean_excerpt(m.group(1))
+                if len(ex) > 40 and ex not in debt_excerpts:
+                    debt_excerpts.append(ex)
+                if len(debt_excerpts) >= 3:
+                    break
+
+            for m in re.finditer(
+                r"([^.\n|]{0,90}(?:covenant|leverage ratio|maturit|due in 20\d{2}|principal payments)[^.\n|]{0,160}\.)",
+                combined_debt_txt,
+                re.IGNORECASE,
+            ):
+                ex = _clean_excerpt(m.group(1))
+                if len(ex) > 40 and ex not in cov_excerpts:
+                    cov_excerpts.append(ex)
+                if len(cov_excerpts) >= 3:
+                    break
+
+            # 2. Extract Critical Audit Matters (CAMs) from Item 8
+            if sec8_txt:
+                cam_pos = sec8_txt.lower().find("critical audit matter")
+                if cam_pos >= 0:
+                    cam_block = sec8_txt[cam_pos : cam_pos + 7000]
+                    # Split by "How the Critical Audit Matter Was Addressed" / "How We Addressed"
+                    addr_matches = list(re.finditer(r"how (?:the )?(?:critical audit )?matter was addressed[^\n]*", cam_block, re.IGNORECASE))
+                    if addr_matches:
+                        for idx, am in enumerate(addr_matches[:3]):
+                            prev_end = addr_matches[idx - 1].end() + 450 if idx > 0 else 0
+                            pre_slice = cam_block[prev_end : am.start()]
+                            # Extract title from last bold/short line before matter text
+                            pre_lines = [l.strip() for l in pre_slice.splitlines() if l.strip()]
+                            title_cand = "Critical Audit Matter"
+                            for l in pre_lines[-6:]:
+                                cl = _clean_excerpt(l)
+                                if 12 <= len(cl) <= 120 and "critical audit matter" not in cl.lower() and "communicated below" not in cl.lower():
+                                    title_cand = cl
+                                    break
+                            matter_txt = _clean_excerpt(" ".join(pre_lines[-4:]))[:650]
+                            next_start = am.end()
+                            next_end = addr_matches[idx + 1].start() if idx + 1 < len(addr_matches) else next_start + 900
+                            resp_txt = _clean_excerpt(cam_block[next_start:min(next_start + 900, next_end)])[:650]
+                            cam_items.append(CriticalAuditMatterItem(
+                                title=title_cand,
+                                matter_summary=matter_txt,
+                                audit_response=resp_txt,
+                            ))
+                    else:
+                        cam_items.append(CriticalAuditMatterItem(
+                            title="Auditor's Critical Audit Matter Disclosure",
+                            matter_summary=_clean_excerpt(cam_block[:900]),
+                            audit_response="See full 10-K Item 8 Independent Auditor's Report.",
+                        ))
+
+        # 3. CEO & Chairman Roles from DEF 14A Proxy
+        ceo_is_chair: Optional[bool] = None
+        role_label = "Not Explicitly Stated"
+        lead_note = ""
+        indep_note = ""
+        comp_summary = ""
+        proxy_date = ""
+        proxy_url = ""
+
+        filings_def = comp.get_filings(form="DEF 14A")
+        if filings_def and len(filings_def) > 0:
+            latest_p = filings_def[0]
+            proxy_date = str(getattr(latest_p, "filing_date", "") or "")
+            proxy_url = str(getattr(latest_p, "url", getattr(latest_p, "homepage_url", "")) or "")
+            try:
+                p_txt = str(latest_p.markdown())[:120000] if hasattr(latest_p, "markdown") else ""
+                if p_txt:
+                    if re.search(r"(?:separate\s+(?:the\s+)?roles\s+of\s+(?:the\s+)?(?:chair|chairman)|non-executive\s+chair|independent\s+chair(?:man)?\s+of\s+the\s+board|does\s+not\s+serve\s+as\s+chair)", p_txt, re.IGNORECASE):
+                        ceo_is_chair = False
+                        role_label = "Separated (Independent / Non-CEO Chair)"
+                    elif re.search(r"(?:serves\s+as\s+(?:both\s+)?(?:chief\s+executive\s+officer|ceo)\s+and\s+chair|combined\s+role\s+of\s+chair(?:man)?\s+and\s+(?:chief\s+executive|ceo)|chairman\s+and\s+chief\s+executive\s+officer)", p_txt, re.IGNORECASE):
+                        ceo_is_chair = True
+                        role_label = "Combined Dual-Role (CEO = Chairman)"
+
+                    lm = re.search(r"([^.\n|]{0,100}(?:board leadership structure|separate\s+the\s+roles|combined\s+role|non-executive\s+chair|serves\s+as\s+both)[^.\n|]{0,180}\.)", p_txt, re.IGNORECASE)
+                    if lm:
+                        lead_note = _clean_excerpt(lm.group(1))
+                    im = re.search(r"([^.\n|]{0,100}(?:lead independent director|independent directors?\s+constitute|majority\s+of\s+(?:the\s+)?board\s+is\s+independent)[^.\n|]{0,180}\.)", p_txt, re.IGNORECASE)
+                    if im:
+                        indep_note = _clean_excerpt(im.group(1))
+                    cm = re.search(r"([^.\n|]{0,100}(?:executive compensation|named executive officers|pay-for-performance|say-on-pay)[^.\n|]{0,180}\.)", p_txt, re.IGNORECASE)
+                    if cm:
+                        comp_summary = _clean_excerpt(cm.group(1))
+            except Exception:
+                pass
+
+        res = CriticalMattersResponse(
+            ticker=clean_ticker,
+            ten_k_filing_date=ten_k_date,
+            ten_k_accession=ten_k_acc,
+            ten_k_url=ten_k_url,
+            debt_profile=DebtProfileSummary(
+                short_term_debt=round(st_debt, 2),
+                long_term_debt=round(lt_debt, 2),
+                total_debt=round(st_debt + lt_debt, 2),
+                total_liabilities=round(tot_liab, 2),
+                debt_note_excerpts=debt_excerpts,
+                covenant_maturity_excerpts=cov_excerpts,
+                source_citation=f"10-K Item 7 & Item 8 (Filed {ten_k_date})" if ten_k_date else "10-K Balance Sheet & Notes",
+            ),
+            critical_audit_matters=cam_items,
+            cam_source_citation=f"10-K Item 8 Auditor's Report (Filed {ten_k_date})" if ten_k_date else "10-K Item 8",
+            leadership=GovernanceLeadershipSummary(
+                ceo_is_chairman=ceo_is_chair,
+                role_status_label=role_label,
+                leadership_structure_note=lead_note,
+                board_independence_note=indep_note,
+                exec_comp_summary=comp_summary,
+                proxy_filing_date=proxy_date,
+                proxy_url=proxy_url,
+            ),
+        )
+        _critical_matters_cache[clean_ticker] = res
+        return res
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to extract filing critical matters for {clean_ticker}: {str(e)}")

@@ -270,6 +270,47 @@ class NonRecurringResponse(BaseModel):
     items: List[NonRecurringItem] = Field(default_factory=list)
 
 
+class DebtProfileSummary(BaseModel):
+    """Debt & leverage profile extracted from latest 10-K."""
+    short_term_debt: float = 0.0
+    long_term_debt: float = 0.0
+    total_debt: float = 0.0
+    total_liabilities: float = 0.0
+    debt_note_excerpts: List[str] = Field(default_factory=list)
+    covenant_maturity_excerpts: List[str] = Field(default_factory=list)
+    source_citation: str = ""
+
+
+class CriticalAuditMatterItem(BaseModel):
+    """Single Critical Audit Matter (CAM) from 10-K auditor's report."""
+    title: str
+    matter_summary: str
+    audit_response: str = ""
+
+
+class GovernanceLeadershipSummary(BaseModel):
+    """CEO & Chairman role separation, board independence, and proxy cross-reference."""
+    ceo_is_chairman: Optional[bool] = None
+    role_status_label: str = "Not Explicitly Stated"
+    leadership_structure_note: str = ""
+    board_independence_note: str = ""
+    exec_comp_summary: str = ""
+    proxy_filing_date: str = ""
+    proxy_url: str = ""
+
+
+class CriticalMattersResponse(BaseModel):
+    """Issue #7: Filing critical matters (Debt Profile, Critical Audit Matters, CEO/Chairman Roles)."""
+    ticker: str
+    ten_k_filing_date: str = ""
+    ten_k_accession: str = ""
+    ten_k_url: str = ""
+    debt_profile: DebtProfileSummary
+    critical_audit_matters: List[CriticalAuditMatterItem] = Field(default_factory=list)
+    cam_source_citation: str = ""
+    leadership: GovernanceLeadershipSummary
+
+
 class SeasonalityQuarterPoint(BaseModel):
     """Quarterly revenue & inventory data point for seasonality/cyclicality."""
     period: str

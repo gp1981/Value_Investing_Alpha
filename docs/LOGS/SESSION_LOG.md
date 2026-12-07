@@ -458,6 +458,33 @@
 
 ---
 
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -479,6 +506,33 @@
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
 
 ---
 
@@ -555,6 +609,33 @@
 
 ---
 
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -576,6 +657,33 @@
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
 
 ---
 
@@ -654,6 +762,33 @@
 
 ---
 
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -675,6 +810,33 @@
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
 
 ---
 
@@ -751,6 +913,33 @@
 
 ---
 
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -772,6 +961,33 @@
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
 
 ---
 
@@ -881,6 +1097,33 @@
 
 ---
 
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -902,6 +1145,33 @@
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
 
 ---
 
@@ -978,6 +1248,33 @@
 
 ---
 
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -999,6 +1296,33 @@
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
 
 ---
 
@@ -1077,6 +1401,33 @@
 
 ---
 
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -1098,6 +1449,33 @@
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
 
 ---
 
@@ -1174,6 +1552,33 @@
 
 ---
 
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -1195,3 +1600,30 @@
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#7`** (`Filing critical matter`: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman dual-role), followed by **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 - Issues `#17` (Fixed) & `#7` (Implemented, Reopened for CAM/Debt Box Polish)
+- **Date**: 2026-12-07
+- **Goal**: Resolve GitHub Issue `#17` (`CompanyDrawer` Superinvestor tab infinite loading) and implement Issue `#7` (Filing Critical Matters: Debt & Leverage Profile, Critical Audit Matters, CEO/Chairman Roles).
+
+### Actions Completed
+1. **Issue `#17` (`CompanyDrawer` Superinvestor Tab Stuck Loading — Closed)**:
+   - Fixed `useEffect` cleanup race in `frontend/src/components/CompanyDrawer.tsx` (removed `isStockSuperinvestorsLoading` from dependency array, switched to `AbortController`, reset loading state on ticker change).
+   - Verified `IRWD` (0 matches), `NVR` (2 matches), and `AMR` (2 matches); closed GitHub Issue `#17`.
+2. **Issue `#7` (`Filing Critical Matters` — Implemented, Reopened for Follow-up Polish)**:
+   - Added `GET /api/company/{ticker}/critical-matters` in `src/api/routes/company.py` + schemas (`DebtProfileSummary`, `CriticalAuditMatterItem`, `GovernanceLeadershipSummary`, `CriticalMattersResponse`) in `src/api/schemas/company.py` & `frontend/src/types.ts`.
+   - Added 3 collapsible sub-panels (`FILING CRITICAL MATTERS // DEBT PROFILE, CAMs & CEO/CHAIRMAN ROLES`) inside `SEC FILING READER` in `CompanyDrawer.tsx`.
+   - Verified on `AAPL` and `BCC` (`LT Debt = $492.43M`, `Total Liabilities = $1.36B`), `npm run build` (`1.44s`), and `pytest` (`35 passed, 6 skipped`).
+   - Reopened Issue `#7` per live `BCC` testing: CAM parser currently shows only intro paragraph instead of full CAM items, and Debt/Covenants boxes need larger/scrollable layout.
+3. **New Issue Created**:
+   - Created GitHub enhancement issue for interactive Full-Text Filing Search hits in `SEC Filing Reader` (clicking a hit jumps to that section and highlights/scrolls to the match).
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`
+- `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`
+- `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
+2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
