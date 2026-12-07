@@ -320,6 +320,7 @@ export interface CriticalMattersResponse {
 }
 
 export interface FilingSearchHit {
+  section_id?: string;
   section: string;
   snippet: string;
 }

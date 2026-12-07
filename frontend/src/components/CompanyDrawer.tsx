@@ -175,6 +175,8 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
   const [fullTextQuery, setFullTextQuery] = useState<string>('');
   const [fullTextResults, setFullTextResults] = useState<FilingSearchResponse | null>(null);
   const [isFullTextSearching, setIsFullTextSearching] = useState<boolean>(false);
+  const [pendingScrollToMatch, setPendingScrollToMatch] = useState<boolean>(false);
+  const readingPaneRef = useRef<HTMLDivElement | null>(null);
 
   // Stage 2: Insiders (Form 4) & Events / Governance (8-K / DEF 14A)
   const [insiderData, setInsiderData] = useState<InsiderRadarResponse | null>(null);
@@ -483,6 +485,20 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
       fetchFilingDoc();
     }
   }, [activeMainTab, ticker, selectedAccession, selectedSection]);
+
+  // Auto-scroll reading pane to first highlighted match after jumping from Full-Text Search
+  useEffect(() => {
+    if (pendingScrollToMatch && !isFilingLoading && filingContent && readingPaneRef.current) {
+      const timer = setTimeout(() => {
+        const markEl = readingPaneRef.current?.querySelector('mark');
+        if (markEl) {
+          markEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        setPendingScrollToMatch(false);
+      }, 80);
+      return () => clearTimeout(timer);
+    }
+  }, [pendingScrollToMatch, isFilingLoading, filingContent, filingSearch]);
 
   // Load Seasonality & Non-Recurring CapEx/OpEx when entering SEASONALITY tab
   useEffect(() => {
@@ -1722,38 +1738,43 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                       Critical matter summary unavailable for {ticker}.
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 text-[10.5px]">
+                    <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 text-[10.5px]">
                       {/* Panel 1: Debt & Leverage Profile */}
-                      <div className="border border-rose-700/40 rounded bg-terminal-bg p-2.5 space-y-1.5">
+                      <div className="border border-rose-700/40 rounded bg-terminal-bg p-3 space-y-2">
                         <div className="flex items-center justify-between border-b border-terminal-border/60 pb-1">
                           <span className="font-bold text-rose-300">1. DEBT &amp; LEVERAGE PROFILE</span>
                           <span className="text-[9px] text-terminal-muted">{criticalMatters.debt_profile.source_citation}</span>
                         </div>
-                        <div className="grid grid-cols-2 gap-1 text-[10px] tabular-numbers">
+                        <div className="grid grid-cols-2 gap-1.5 text-[10px] tabular-numbers bg-terminal-panel/60 p-2 rounded border border-terminal-border/40">
                           <div>ST Debt: <span className="text-terminal-text font-bold">{formatCurrencyCompact(criticalMatters.debt_profile.short_term_debt)}</span></div>
                           <div>LT Debt: <span className="text-terminal-text font-bold">{formatCurrencyCompact(criticalMatters.debt_profile.long_term_debt)}</span></div>
                           <div>Total Debt: <span className="text-rose-300 font-bold">{formatCurrencyCompact(criticalMatters.debt_profile.total_debt)}</span></div>
-                          <div>Total Liab: <span className="text-terminal-muted font-bold">{formatCurrencyCompact(criticalMatters.debt_profile.total_liabilities)}</span></div>
+                          <div>Total Liab: <span className="text-terminal-text font-bold">{formatCurrencyCompact(criticalMatters.debt_profile.total_liabilities)}</span></div>
                         </div>
                         {criticalMatters.debt_profile.debt_note_excerpts.length > 0 && (
-                          <div className="space-y-1 pt-1 border-t border-terminal-border/40 text-terminal-muted max-h-28 overflow-y-auto">
-                            {criticalMatters.debt_profile.debt_note_excerpts.map((ex, i) => (
-                              <div key={i}>• {ex}</div>
-                            ))}
+                          <div className="space-y-1 pt-1 border-t border-terminal-border/40">
+                            <div className="text-[9.5px] font-bold text-rose-300/90">DEBT &amp; CREDIT FACILITIES (10-K NOTES):</div>
+                            <div className="space-y-1.5 text-terminal-text/85 max-h-40 overflow-y-auto pr-1 leading-relaxed">
+                              {criticalMatters.debt_profile.debt_note_excerpts.map((ex, i) => (
+                                <div key={i}>• {ex}</div>
+                              ))}
+                            </div>
                           </div>
                         )}
                         {criticalMatters.debt_profile.covenant_maturity_excerpts.length > 0 && (
-                          <div className="space-y-1 pt-1 border-t border-terminal-border/40 text-amber-200/80 max-h-24 overflow-y-auto">
+                          <div className="space-y-1 pt-1 border-t border-terminal-border/40">
                             <div className="text-[9.5px] font-bold text-amber-300">COVENANTS &amp; MATURITIES:</div>
-                            {criticalMatters.debt_profile.covenant_maturity_excerpts.map((ex, i) => (
-                              <div key={i}>• {ex}</div>
-                            ))}
+                            <div className="space-y-1.5 text-amber-200/90 max-h-48 overflow-y-auto pr-1 leading-relaxed">
+                              {criticalMatters.debt_profile.covenant_maturity_excerpts.map((ex, i) => (
+                                <div key={i}>• {ex}</div>
+                              ))}
+                            </div>
                           </div>
                         )}
                       </div>
 
                       {/* Panel 2: Critical Audit Matters (CAMs) */}
-                      <div className="border border-amber-700/40 rounded bg-terminal-bg p-2.5 space-y-1.5">
+                      <div className="border border-amber-700/40 rounded bg-terminal-bg p-3 space-y-2">
                         <div className="flex items-center justify-between border-b border-terminal-border/60 pb-1">
                           <span className="font-bold text-amber-300">2. CRITICAL AUDIT MATTERS (CAMs)</span>
                           <span className="text-[9px] text-terminal-muted">{criticalMatters.cam_source_citation}</span>
@@ -1763,13 +1784,13 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                             No Critical Audit Matters section detected in latest 10-K auditor&apos;s report (or issuer is exempt under PCAOB AS 3101).
                           </div>
                         ) : (
-                          <div className="space-y-2 max-h-56 overflow-y-auto">
+                          <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1 leading-relaxed">
                             {criticalMatters.critical_audit_matters.map((cam, idx) => (
-                              <div key={idx} className="space-y-0.5 border-b border-terminal-border/30 pb-1.5 last:border-0">
+                              <div key={idx} className="space-y-1 border-b border-terminal-border/30 pb-2 last:border-0">
                                 <div className="font-bold text-terminal-cyan">{cam.title}</div>
                                 <div className="text-terminal-text">{cam.matter_summary}</div>
                                 {cam.audit_response && (
-                                  <div className="text-terminal-muted">
+                                  <div className="text-terminal-text/85">
                                     <span className="text-emerald-400 font-semibold">Auditor Response: </span>
                                     {cam.audit_response}
                                   </div>
@@ -1984,16 +2005,29 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
               </div>
 
               {fullTextResults && (
-                <div className="p-2 rounded bg-terminal-bg border border-amber-700/40 space-y-1 max-h-36 overflow-y-auto">
+                <div className="p-2 rounded bg-terminal-bg border border-amber-700/40 space-y-1 max-h-44 overflow-y-auto">
                   <div className="flex items-center justify-between text-[10px] text-amber-300 font-bold">
-                    <span>{fullTextResults.total_hits} HITS FOR &quot;{fullTextResults.query}&quot;</span>
+                    <span>{fullTextResults.total_hits} HITS FOR &quot;{fullTextResults.query}&quot; (CLICK ANY HIT TO JUMP)</span>
                     <button onClick={() => setFullTextResults(null)} className="text-terminal-muted hover:text-terminal-text">CLEAR</button>
                   </div>
                   {fullTextResults.hits.map((h, idx) => (
-                    <div key={idx} className="text-[10.5px] border-t border-terminal-border/30 pt-1">
+                    <button
+                      key={idx}
+                      onClick={() => {
+                        const targetSec = h.section_id || h.section.split(' - ')[0].trim();
+                        if (fullTextResults.accession_number) {
+                          setSelectedAccession(fullTextResults.accession_number);
+                        }
+                        setSelectedSection(targetSec);
+                        setFilingSearch(fullTextResults.query);
+                        setPendingScrollToMatch(true);
+                      }}
+                      className="w-full text-left text-[10.5px] border-t border-terminal-border/30 pt-1.5 pb-1 px-1 rounded hover:bg-terminal-card/70 transition-colors cursor-pointer block"
+                    >
                       <span className="text-terminal-cyan font-bold">[{h.section}]</span>{' '}
+                      <span className="text-amber-300 font-bold text-[9.5px] mr-1">JUMP →</span>
                       <span className="text-terminal-muted">{h.snippet}</span>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -2091,7 +2125,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                     <span className="text-terminal-muted font-mono">{filingContent.accession_number}</span>
                   </div>
 
-                  <div className="max-h-[600px] overflow-y-auto p-3 bg-terminal-bg rounded border border-terminal-border/40">
+                  <div ref={readingPaneRef} className="max-h-[600px] overflow-y-auto p-3 bg-terminal-bg rounded border border-terminal-border/40">
                     <FilingContentRenderer content={filingContent.content} searchQuery={filingSearch} />
                   </div>
                 </div>

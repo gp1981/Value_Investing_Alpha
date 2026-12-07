@@ -485,6 +485,29 @@
 
 ---
 
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -533,6 +556,29 @@
 ### Immediate Next Step
 1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
 2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
 
 ---
 
@@ -636,6 +682,29 @@
 
 ---
 
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -684,6 +753,29 @@
 ### Immediate Next Step
 1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
 2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
 
 ---
 
@@ -789,6 +881,29 @@
 
 ---
 
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -837,6 +952,29 @@
 ### Immediate Next Step
 1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
 2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
 
 ---
 
@@ -940,6 +1078,29 @@
 
 ---
 
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -988,6 +1149,29 @@
 ### Immediate Next Step
 1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
 2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
 
 ---
 
@@ -1124,6 +1308,29 @@
 
 ---
 
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -1172,6 +1379,29 @@
 ### Immediate Next Step
 1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
 2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
 
 ---
 
@@ -1275,6 +1505,29 @@
 
 ---
 
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -1323,6 +1576,29 @@
 ### Immediate Next Step
 1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
 2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
 
 ---
 
@@ -1428,6 +1704,29 @@
 
 ---
 
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -1476,6 +1775,29 @@
 ### Immediate Next Step
 1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
 2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
 
 ---
 
@@ -1579,6 +1901,29 @@
 
 ---
 
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
+
+---
+
 ## Session 12 (Part 2) - Cross-Superinvestor Stock Search & Per-Stock `SUPERINVESTORS (13F)` Drawer Tab
 - **Date**: 2026-12-06
 - **Goal**: Add cross-superinvestor stock search (by ticker or company name) in `SuperinvestorsView.tsx` and a per-stock `SUPERINVESTORS (13F)` tab in `CompanyDrawer.tsx`.
@@ -1627,3 +1972,26 @@
 ### Immediate Next Step
 1. Finish Issue **`#7`** polish (full CAM item extraction on `BCC`, scrollable/larger Debt & Covenants panels).
 2. Implement interactive Full-Text Filing Search jump-to-section, then proceed to Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`).
+
+---
+
+## Session 13 (Part 2) - Issues `#7` (CAM/Debt Polish) & `#18` (Interactive Full-Text Search Jump)
+- **Date**: 2026-12-07
+- **Goal**: Complete GitHub Issue `#7` follow-up polish (full CAM items & scrollable/enlarged Debt & Covenants UI) and implement GitHub Issue `#18` (interactive Full-Text Search jump-to-section).
+
+### Actions Completed
+1. **Issue `#7` Completed & Closed**:
+   - Updated Item 8 CAM parser in `src/api/routes/company.py` to strip boilerplate intro & `Table of Contents`, trim at `/s/` auditor signature, and handle KPMG-style `"primary procedures we performed to address"` phrasing (verified on `BCC`: extracts full EWP rebates matter + KPMG audit response).
+   - Enlarged and labeled `DEBT & CREDIT FACILITIES (10-K NOTES):` (`max-h-40`), `COVENANTS & MATURITIES:` (`max-h-48`), and `CRITICAL AUDIT MATTERS` (`max-h-80`) in `CompanyDrawer.tsx`.
+2. **Issue `#18` Completed & Closed**:
+   - Added `section_id` to `FilingSearchHit` (`src/api/schemas/company.py`, `frontend/src/types.ts`, `src/api/routes/company.py`).
+   - Made Full-Text Search hits in `CompanyDrawer.tsx` clickable `JUMP →` buttons that select the target section, apply `filingSearch` highlighting, and auto-scroll the reading pane to the first `<mark>` match.
+3. **Verification**:
+   - `BCC` CAMs (`1` full item + KPMG response) and `search-filing` (`7` hits, `section_id: Item 8`).
+   - `cd frontend && npm run build`: **Passed** (`1.75s`); `.venv/bin/pytest tests/ -q`: **35 passed, 6 skipped**.
+
+### Files Touched
+- `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).

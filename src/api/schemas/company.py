@@ -237,6 +237,7 @@ class FilingSearchRequest(BaseModel):
 
 class FilingSearchHit(BaseModel):
     """Matching snippet from filing full-text search."""
+    section_id: str = ""
     section: str
     snippet: str
 

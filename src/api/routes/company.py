@@ -1607,7 +1607,11 @@ def search_company_filing(ticker: str, payload: FilingSearchRequest):
                 start = max(0, m.start() - 120)
                 end = min(len(sec_text), m.end() + 180)
                 snippet = sec_text[start:end].replace("\n", " ").strip()
-                hits.append(FilingSearchHit(section=_format_section_title(str(sec)), snippet=f"...{snippet}..."))
+                hits.append(FilingSearchHit(
+                    section_id=str(sec) if sec != "Document" else "",
+                    section=_format_section_title(str(sec)),
+                    snippet=f"...{snippet}...",
+                ))
                 if len(hits) >= 30:
                     break
             if len(hits) >= 30:
@@ -1935,34 +1939,58 @@ def get_filing_critical_matters(
             if sec8_txt:
                 cam_pos = sec8_txt.lower().find("critical audit matter")
                 if cam_pos >= 0:
-                    cam_block = sec8_txt[cam_pos : cam_pos + 7000]
-                    # Split by "How the Critical Audit Matter Was Addressed" / "How We Addressed"
-                    addr_matches = list(re.finditer(r"how (?:the )?(?:critical audit )?matter was addressed[^\n]*", cam_block, re.IGNORECASE))
+                    cam_block = sec8_txt[cam_pos : cam_pos + 10000]
+                    # Trim at auditor signature (/s/ KPMG, /s/ Ernst & Young, etc.)
+                    sig_m = re.search(r"\n\s*/s/\s+[A-Z]", cam_block)
+                    if sig_m:
+                        cam_block = cam_block[: sig_m.start()]
+                    # Strip boilerplate intro paragraph & Table of Contents marker
+                    intro_end = re.search(
+                        r"accounts or disclosures to which it relates\.?",
+                        cam_block,
+                        re.IGNORECASE,
+                    )
+                    cam_body = cam_block[intro_end.end() :].strip() if intro_end else cam_block
+                    cam_body = re.sub(r"</?u>|Table of Contents", "", cam_body, flags=re.IGNORECASE).strip()
+
+                    addr_matches = list(re.finditer(
+                        r"(?:how (?:the )?(?:critical audit )?matter was addressed[^\n.]*|the following are the primary procedures we performed to address[^\n.]*\.|to address this critical audit matter[^\n.]*)",
+                        cam_body,
+                        re.IGNORECASE,
+                    ))
                     if addr_matches:
-                        for idx, am in enumerate(addr_matches[:3]):
-                            prev_end = addr_matches[idx - 1].end() + 450 if idx > 0 else 0
-                            pre_slice = cam_block[prev_end : am.start()]
-                            # Extract title from last bold/short line before matter text
+                        for idx, am in enumerate(addr_matches[:4]):
+                            prev_end = addr_matches[idx - 1].end() if idx > 0 else 0
+                            if idx > 0:
+                                # Advance past previous response paragraph
+                                next_blk = cam_body[prev_end : am.start()]
+                                paras = [p.strip() for p in re.split(r"\n\s*\n", next_blk) if p.strip()]
+                                pre_slice = "\n\n".join(paras[1:]) if len(paras) > 1 else next_blk
+                            else:
+                                pre_slice = cam_body[: am.start()]
+
                             pre_lines = [l.strip() for l in pre_slice.splitlines() if l.strip()]
                             title_cand = "Critical Audit Matter"
-                            for l in pre_lines[-6:]:
-                                cl = _clean_excerpt(l)
-                                if 12 <= len(cl) <= 120 and "critical audit matter" not in cl.lower() and "communicated below" not in cl.lower():
-                                    title_cand = cl
-                                    break
-                            matter_txt = _clean_excerpt(" ".join(pre_lines[-4:]))[:650]
+                            matter_lines = pre_lines
+                            if pre_lines:
+                                first_clean = _clean_excerpt(pre_lines[0])
+                                if 8 <= len(first_clean) <= 140:
+                                    title_cand = first_clean
+                                    matter_lines = pre_lines[1:] if len(pre_lines) > 1 else pre_lines
+                            matter_txt = _clean_excerpt(" ".join(matter_lines))[:1800]
+
                             next_start = am.end()
-                            next_end = addr_matches[idx + 1].start() if idx + 1 < len(addr_matches) else next_start + 900
-                            resp_txt = _clean_excerpt(cam_block[next_start:min(next_start + 900, next_end)])[:650]
+                            next_end = addr_matches[idx + 1].start() if idx + 1 < len(addr_matches) else len(cam_body)
+                            resp_txt = _clean_excerpt(cam_body[next_start:next_end])[:1800]
                             cam_items.append(CriticalAuditMatterItem(
                                 title=title_cand,
-                                matter_summary=matter_txt,
+                                matter_summary=matter_txt or _clean_excerpt(pre_slice)[:1800],
                                 audit_response=resp_txt,
                             ))
                     else:
                         cam_items.append(CriticalAuditMatterItem(
-                            title="Auditor's Critical Audit Matter Disclosure",
-                            matter_summary=_clean_excerpt(cam_block[:900]),
+                            title="Critical Audit Matter(s) Identified",
+                            matter_summary=_clean_excerpt(cam_body)[:3500],
                             audit_response="See full 10-K Item 8 Independent Auditor's Report.",
                         ))
 
