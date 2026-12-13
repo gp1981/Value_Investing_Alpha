@@ -118,8 +118,33 @@ Google Cloud Storage (GCS) includes **5 GB/month of Standard Storage for free** 
    - Click **Deploy**.
 4. **Verify**:
 
-   - Refresh your live Cloud Run URL. The Fundamental Screener will now load all tickers from `output/company_data.csv` instead of just the 4 default tickers.
-   - Whenever you regenerate `output/company_data.csv` locally, just re-upload it to the GCS bucket.
+   - Open `https://<your-cloud-run-url>/health/storage` in your browser and confirm:
+     - `"cache_exists": true`
+     - `"cached_tickers_count"` matches your CSV data-row count. This endpoint only counts rows; it does **not** confirm the screener can interpret the column names or display the tickers.
+     - `"cache_size_kb"` matches your uploaded file size
+   - Verify the actual screener response at `https://<your-cloud-run-url>/api/screener/results?limit=5`. Confirm `"returned_count"` is greater than `0` and the items contain real ticker symbols (not `"UNKNOWN"`). Only then refresh the web app.
+
+5. **Updating `company_data.csv` Later (Upload, Parsing, and Refresh)**:
+
+   - Excel's UTF-8 CSV export may include a BOM and spaces around headers, and may use headers such as `Ticker`, `Company Name`, `Industry`, and `Market Cap MUSD`. Include a populated `sic_code` column with numeric SIC codes so the default screener can exclude financial companies (SIC 6000-6999). The parser accepts comma- or whitespace-formatted SIC values, but plain numeric codes are recommended. Rows with a missing SIC code are retained for compatibility; they cannot be reliably classified as financial or non-financial.
+   - **Recommended update procedure**:
+     1. **Check the local file**: Ensure it is named exactly `company_data.csv` (case-sensitive on Linux), comma-separated (not `;`), and contains `Ticker` or `ticker` and `sic_code` columns. Confirm ticker and SIC values are populated; SIC values should be numeric SEC SIC codes.
+     2. **Deploy the parser**: Commit and push the screener parser changes so Cloud Build creates a revision that normalizes Excel headers and SIC values. Uploading the CSV alone does not update the backend code.
+     3. **Upload the updated file to the bucket root**: Overwrite `company_data.csv` at the root of `value-investing-alpha-data` (not inside a subfolder). Adding `sic_code` locally has no effect until this updated CSV is uploaded.
+     4. **Verify both endpoints**:
+        - `/health/storage`: `cache_exists` is `true`; `cached_tickers_count` matches the CSV data-row count; and `cache_size_kb` reflects the updated file.
+        - `/api/screener/results?limit=5`: `returned_count` is greater than `0`, `source` is `"cache"`, and `items` contain the expected ticker symbols, company names, and numeric `sic_code` values.
+        - If the CSV contains a financial company (SIC 6000-6999), confirm it is absent with the default filter and appears when requesting `?exclude_financials=false`.
+        - If the health row count is correct but the screener response is empty or shows `"UNKNOWN"`, the parser changes are not in the live revision or the CSV headers/data do not match what the parser supports. Check Cloud Run logs and the deployed revision; a hard refresh cannot fix an invalid API response.
+     5. **If the mounted file is not visible after the upload**, confirm the `/app/output` mount and start a fresh revision in Cloud Shell:
+        ```bash
+        gcloud run services update value-investing-alpha \
+          --region=europe-west1 \
+          --execution-environment=gen2 \
+          --update-env-vars="DATA_REFRESHED_AT=$(date +%s)"
+        ```
+        If the mount itself was dropped by a deploy, re-add the `--add-volume` and `--add-volume-mount` options from Step 3. Then repeat the endpoint checks above.
+     6. **Refresh the web app only after the API response is correct**. Use `Cmd + Shift + R` if the page still appears to use old frontend assets.
 
 ---
 
@@ -168,6 +193,7 @@ Your app already has a built-in email/password JWT login (`src/api/routes/auth.p
 Firebase Authentication lets visitors sign in with **Google** at **$0/month** on the Spark (Free) plan (up to 50,000 monthly active users).
 
 To keep things simple, this guide splits the work into **3 places**:
+
 1. **What is already in your Repo Code** (nothing to code—just push to GitHub)
 2. **What you do in Firebase Console** (website setup)
 3. **What you do in Google Cloud Console** (connecting your build so the live website sees your Firebase config)
@@ -175,7 +201,9 @@ To keep things simple, this guide splits the work into **3 places**:
 ---
 
 #### Step 1: What Is Already Implemented in Your Repo Code
+
 The following files are **already wired up** in this repository—you do **not** need to write or copy-paste this code:
+
 - **Frontend (`frontend/`)**:
   - `firebase` is installed in `frontend/package.json`.
   - `frontend/src/firebase.ts` initializes Firebase using `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, and `VITE_FIREBASE_APP_ID`.
@@ -189,6 +217,7 @@ The following files are **already wired up** in this repository—you do **not**
 ---
 
 #### Step 2: What You Do in Firebase Console (`console.firebase.google.com`)
+
 1. **Link Firebase to Your Existing GCP Project**:
    - Go to [console.firebase.google.com](https://console.firebase.google.com/) → **Add project**.
    - Select your existing `value-investing-alpha` GCP project from the dropdown → **Continue** → **Confirm** (stay on the **Spark / Free** plan).
@@ -218,6 +247,7 @@ The following files are **already wired up** in this repository—you do **not**
 > In addition, React/Vite bakes `VITE_*` variables into the JavaScript files **while building the Docker image** (Cloud Build), **not** when the server starts up (Cloud Run runtime variables).
 
 1. **For Local Testing** (on your Mac):
+
    - Put the 4 values in your local `.env` file:
      ```env
      VITE_FIREBASE_API_KEY=your-api-key
@@ -226,6 +256,7 @@ The following files are **already wired up** in this repository—you do **not**
      VITE_FIREBASE_APP_ID=your-app-id
      ```
 2. **For Live Cloud Run** (choose **one** of these two options):
+
    - **Option 1 (Easiest for Beginners — 1-Minute Fallback in Code)**:
      Firebase's `apiKey`, `authDomain`, `projectId`, and `appId` are **public client identifiers** (every website visitor's browser sees them anyway; security is enforced by **Authorized domains** in Firebase). You can paste them as fallback defaults directly in `frontend/src/firebase.ts`:
      ```ts
@@ -236,6 +267,7 @@ The following files are **already wired up** in this repository—you do **not**
        appId: import.meta.env.VITE_FIREBASE_APP_ID || "YOUR_APP_ID",
      };
      ```
+
      Then just `git add`, `git commit`, and `git push origin main`!
    - **Option 2 (Using Cloud Build Substitution Variables + `cloudbuild.yaml`)**:
      A `cloudbuild.yaml` file is already included in the root of this repository. To use your Cloud Build Substitution variables:
@@ -247,10 +279,10 @@ The following files are **already wired up** in this repository—you do **not**
         - `_VITE_FIREBASE_AUTH_DOMAIN`
         - `_VITE_FIREBASE_PROJECT_ID`
         - `_VITE_FIREBASE_APP_ID`
-        *(If your Cloud Run service is not in `europe-west1`, also add `_REGION`.)*
+          *(If your Cloud Run service is not in `europe-west1`, also add `_REGION`.)*
      5. Click **Save**.
-
 3. **Deploy**:
+
    - Run `git push origin main`.
    - Wait ~3–4 minutes for Cloud Build to finish, then open your live Cloud Run URL, click **LOGIN**, and click **SIGN IN WITH GOOGLE**.
 
@@ -263,7 +295,6 @@ The following files are **already wired up** in this repository—you do **not**
   - **Root Cause**:
     - Backend: `GET /api/superinvestors/list` and `GET /api/superinvestors/{cik}` in `src/api/routes/superinvestors.py` do not enforce authentication (`Depends(get_current_user)`).
     - Frontend: `frontend/src/components/SuperinvestorsView.tsx` calls `/api/superinvestors/list` and `/api/superinvestors/${selectedCik}` without an `Authorization: Bearer ...` header, and the tab is accessible in guest mode.
-
 
 ---
 

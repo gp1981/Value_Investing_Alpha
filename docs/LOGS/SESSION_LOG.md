@@ -1995,3 +1995,66 @@
 
 ### Immediate Next Step
 - Proceed to GitHub Issue **`#6`** (`Normalize Non-Recurring Items and Adjusted Capex`), followed by **`#13`** (Separate Greenwald EPV/Reproduction model).
+
+---
+
+## Session 14 - Cloud Run CSV Upload / Screener Refresh Diagnosis
+- **Date**: 2026-12-13
+- **Goal**: Diagnose why the uploaded Excel UTF-8 `company_data.csv` reports 1,800 rows in Cloud Run health but produces no visible screener tickers; verify the current parser changes and update Part 2B.
+
+### Findings & Actions
+1. **Production diagnosis**:
+   - `/health/storage` reported `cache_exists: true`, `cached_tickers_count: 1800`, and `cache_size_kb: 4392.5`. This endpoint counts DataFrame rows; it does not validate the ticker and market-cap columns used by the screener.
+   - Live `/api/screener/results?limit=5` returned `source: "cache"` with `total_count: 0`. With `min_market_cap=0&exclude_financials=false`, it returned rows containing `"ticker": "UNKNOWN"` and zero-valued fields, confirming the deployed revision does not normalize the Excel-exported headers.
+   - Local `output/company_data.csv` is 4,497,935 bytes, UTF-8 with BOM, and has 1,800 distinct values in `Ticker`. Its Excel headers include whitespace-padded `Market Cap MUSD`, `Earnings Yield (%)`, and `Return On Capital (%)`; it has no `sic_code`.
+   - The latest commit (`5dff82c`) does not change `src/engine/screener.py`. The working-tree parser change is in `src/api/routes/screener.py`; its Excel mapping works locally, but the default financial filter previously discarded every row because missing SIC codes are classified as invalid.
+2. **Local fix and documentation**:
+   - Preserved the existing `src/api/routes/screener.py` parser work and changed the API filter to exclude financials only when an SIC code is present, allowing the supplied CSV rows to be displayed.
+   - Added `test_screener_parses_excel_csv_without_sic_code` to verify BOM/whitespace headers, ticker/company mapping, market-cap conversion, and the default filter.
+   - Updated Part 2B to distinguish health row counts from valid screener results and to require verification of `/api/screener/results` before refreshing the browser.
+3. **Verification**:
+   - Local screener probe using the actual CSV: `source=cache`, `total=1800`, first rows include `NVR`, `PHM`, and `ABUS` with parsed market caps.
+   - `.venv/bin/pytest tests/ -q`: **42 passed**.
+   - `cd frontend && npm run build`: **Passed**.
+   - Cloud Run was not modified; deploy the parser update and verify the live API response before relying on the uploaded file. A hard refresh alone cannot correct a malformed API response.
+
+### Files Touched
+- `src/api/routes/screener.py`
+- `tests/test_api.py`
+- `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`
+- `docs/PLAN.md`
+- `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Deploy the screener parser changes to Cloud Run, then confirm `/api/screener/results?limit=5` returns real ticker symbols and a positive `total_count`; hard-refresh the web app only afterward if needed.
+
+---
+
+## Session 15 - Screener SIC Code Ingestion
+- **Date**: 2026-12-13
+- **Goal**: Ensure the updated `company_data.csv` SIC column is normalized and used by the screener's financial-company filter; update the Cloud Run CSV instructions.
+
+### Findings & Actions
+1. **CSV and production state**:
+   - Local `output/company_data.csv` has an exact `sic_code` header and 1,800 populated numeric codes; no rows currently have SIC 6000-6999.
+   - The local screener returns 1,800 rows with financial exclusion enabled and disabled, consistent with the current CSV containing no financial SIC codes.
+   - Live `/health/storage` still reports 1,800 rows and 4392.5 KB, while the updated local file is 4,419,169 bytes (~4315.6 KB). Live `/api/screener/results?limit=5` still returns zero rows, so the new CSV is not yet visible in the bucket and the parser update is not deployed.
+2. **Parser and test**:
+   - Normalized comma/whitespace-formatted `sic_code` values to integers before the existing SIC 6000-6999 filter runs.
+   - Added regression coverage proving a financial SIC is omitted by default and included with `exclude_financials=false`; retained coverage for CSVs without an SIC column.
+   - Updated Part 2B to require a populated `sic_code` column, deployment of the parser, upload of the updated CSV, and validation of returned SIC values.
+3. **Verification**:
+   - Local actual-CSV probe: 1,800 results and numeric SIC values in returned items.
+   - `.venv/bin/pytest tests/ -q`: **43 passed**.
+   - `cd frontend && npm run build`: **Passed**.
+   - Cloud Run was not modified; upload and deployment remain pending.
+
+### Files Touched
+- `src/api/routes/screener.py`
+- `tests/test_api.py`
+- `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`
+- `docs/PLAN.md`
+- `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Deploy the parser update, upload the local `company_data.csv` with `sic_code` to the bucket root, then verify the live health file size and screener results including SIC values.

@@ -41,6 +41,67 @@ def test_screener_results_endpoint():
     assert "earnings_yield" in first_item
     assert "return_on_capital" in first_item
 
+def test_screener_parses_excel_csv_without_sic_code(tmp_path, monkeypatch):
+    import pandas as pd
+    from src.api.routes import screener
+
+    cache_path = tmp_path / "company_data.csv"
+    pd.DataFrame([{
+        "Ticker": "NVR",
+        "Company Name": "NVR INC",
+        "Industry": "Operative Builders",
+        " Market Cap MUSD ": " 14,072 ",
+        " Earnings Yield (%) ": "12.5",
+        " Return On Capital (%) ": "18.0",
+    }]).to_csv(cache_path, index=False, encoding="utf-8-sig")
+    monkeypatch.setattr(screener, "get_cache_file", lambda: str(cache_path))
+
+    response = client.get("/api/screener/results?limit=5")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total_count"] == 1
+    assert data["items"][0]["ticker"] == "NVR"
+    assert data["items"][0]["company_name"] == "NVR INC"
+    assert data["items"][0]["market_cap"] == 14_072_000_000
+
+def test_screener_uses_sic_code_to_exclude_financials(tmp_path, monkeypatch):
+    import pandas as pd
+    from src.api.routes import screener
+
+    cache_path = tmp_path / "company_data.csv"
+    pd.DataFrame([
+        {
+            "ticker": "NVR",
+            "company_name": "NVR INC",
+            "market_cap": 14_072_000_000,
+            "sic_code": "1531",
+        },
+        {
+            "ticker": "XFIN",
+            "company_name": "Example Financial Corp",
+            "market_cap": 1_000_000_000,
+            "sic_code": "6,021",
+        },
+    ]).to_csv(cache_path, index=False, encoding="utf-8-sig")
+    monkeypatch.setattr(screener, "get_cache_file", lambda: str(cache_path))
+
+    response = client.get("/api/screener/results?limit=5")
+    include_financials_response = client.get(
+        "/api/screener/results?limit=5&exclude_financials=false"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["total_count"] == 1
+    assert [item["ticker"] for item in response.json()["items"]] == ["NVR"]
+    assert include_financials_response.status_code == 200
+    assert include_financials_response.json()["total_count"] == 2
+    financial_item = next(
+        item for item in include_financials_response.json()["items"]
+        if item["ticker"] == "XFIN"
+    )
+    assert financial_item["sic_code"] == 6021
+
 def test_screener_results_sorting():
     response = client.get("/api/screener/results?sort_by=market_cap&sort_order=desc&limit=3")
     assert response.status_code == 200

@@ -179,13 +179,35 @@ def _get_fallback_sample_data() -> List[dict]:
         }
     ]
 
+def _parse_clean_float(val, default: float = 0.0) -> float:
+    """Safely parse numbers that may contain commas, spaces, %, or Excel error tokens."""
+    if val is None or pd.isna(val):
+        return default
+    if isinstance(val, (int, float)):
+        return float(val) if pd.notna(val) else default
+    s = str(val).strip()
+    if s in ("", "nan", "NaN", "None", "#DIV/0!", "#N/A", "#VALUE!", "#REF!", "N/A", "-"):
+        return default
+    s = s.replace(",", "").replace("$", "").replace("%", "").strip()
+    try:
+        return float(s)
+    except (ValueError, TypeError):
+        return default
+
+
 def _normalize_csv_row(row: dict) -> dict:
-    """Map CSV column names (which may differ from internal field names) to canonical keys."""
-    # CSV has columns like 'ROC (%)', 'EY (%)', 'Magic Formula Rank' etc.
-    # Map them to snake_case keys used by _df_row_to_stock_item
+    """Map CSV column names (Python pipeline or Excel-exported) to canonical internal keys."""
+    # Strip whitespace and UTF-8 BOM from all column headers
+    out = {
+        str(k).lstrip("\ufeff").strip(): v
+        for k, v in row.items()
+    }
+
     mapping = {
         "ROC (%)": "return_on_capital",
+        "Return On Capital (%)": "return_on_capital",
         "EY (%)": "earnings_yield",
+        "Earnings Yield (%)": "earnings_yield",
         "Magic Formula Rank": "magic_formula_rank",
         "Magic Rank": "magic_formula_rank",
         "Repro Value": "reproduction_value",
@@ -193,21 +215,61 @@ def _normalize_csv_row(row: dict) -> dict:
         "DCF Intrinsic": "dcf_intrinsic",
         "Output": "traffic_light",
         "WC Anomaly": "wc_anomaly_signal",
-        "Ticker": "ticker_alt",  # duplicate; prefer lowercase 'ticker'
+        "WC Anomaly Signal": "wc_anomaly_signal",
+        "Ticker": "ticker",
+        "Company Name": "company_name",
+        "Industry": "sector",
+        "ebit_ttm": "ebit",
+        "free_cash_flow_ttm": "free_cash_flow",
+        "operating_cash_flow_ttm": "operating_cash_flow",
+        "capex_ttm": "capex",
     }
-    out = dict(row)
+
+    pct_keys = {"return_on_capital", "earnings_yield"}
+    num_keys = {
+        "ebit", "free_cash_flow", "operating_cash_flow", "capex",
+        "total_debt", "cash_and_equivalents", "total_assets", "total_liabilities",
+        "revenue_ttm", "interest_expense_ttm", "income_tax_expense_ttm",
+        "reproduction_value", "epv", "dcf_intrinsic", "market_cap", "enterprise_value",
+        "price", "shares_outstanding",
+    }
+
     for csv_col, internal_key in mapping.items():
-        if csv_col in out and internal_key not in out:
+        if csv_col in out and (internal_key not in out or out[internal_key] is None or pd.isna(out[internal_key])):
             val = out[csv_col]
-            # Convert percentage strings/numbers from CSV (e.g. 12.5 -> 0.125)
-            if internal_key in ("return_on_capital", "earnings_yield"):
-                try:
-                    v = float(val) if val is not None and str(val).strip() not in ("", "nan") else 0.0
-                    out[internal_key] = v / 100.0
-                except (ValueError, TypeError):
-                    out[internal_key] = 0.0
+            if internal_key in pct_keys:
+                out[internal_key] = _parse_clean_float(val, 0.0) / 100.0
+            elif internal_key in num_keys:
+                out[internal_key] = _parse_clean_float(val, 0.0)
             else:
                 out[internal_key] = val
+
+    # Handle Excel "Market Cap MUSD" column (in millions of USD)
+    if ("market_cap" not in out or _parse_clean_float(out.get("market_cap"), 0.0) == 0.0) and "Market Cap MUSD" in out:
+        out["market_cap"] = _parse_clean_float(out.get("Market Cap MUSD"), 0.0) * 1_000_000.0
+
+    sic_code = out.get("sic_code")
+    if isinstance(sic_code, str) and sic_code.strip():
+        parsed_sic = _parse_clean_float(sic_code, float("nan"))
+        if pd.notna(parsed_sic) and parsed_sic.is_integer():
+            out["sic_code"] = int(parsed_sic)
+
+    # Replace NaN/empty categorical signals with clean defaults
+    wc = out.get("wc_anomaly_signal")
+    if wc is None or pd.isna(wc) or str(wc).strip() in ("", "nan", "NaN"):
+        out["wc_anomaly_signal"] = "NORMAL"
+    tl = out.get("traffic_light")
+    if tl is None or pd.isna(tl) or str(tl).strip() in ("", "nan", "NaN"):
+        out["traffic_light"] = "YELLOW"
+
+    # Clean numeric fields in-place so downstream float() calls never fail on commas/#DIV/0!
+    for key in num_keys | pct_keys:
+        if key in out:
+            if key in pct_keys and isinstance(out[key], str):
+                out[key] = _parse_clean_float(out[key], 0.0) / 100.0
+            elif not isinstance(out[key], (int, float)):
+                out[key] = _parse_clean_float(out[key], 0.0)
+
     return out
 
 
@@ -317,7 +379,9 @@ def _get_filtered_screener_data(
             continue
         if max_market_cap and cap > max_market_cap:
             continue
-        if exclude_financials and is_financial_or_invalid(row.get("sic_code")):
+        sic_code = row.get("sic_code")
+        has_sic_code = sic_code is not None and not pd.isna(sic_code) and str(sic_code).strip() != ""
+        if exclude_financials and has_sic_code and is_financial_or_invalid(sic_code):
             continue
         if sector and not _matches_sector(str(row.get("sector", row.get("industry", ""))), sector):
             continue
