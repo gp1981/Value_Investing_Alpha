@@ -658,6 +658,23 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
         ? statements?.derived_fcff_ttm || statements?.derived_fcff_annual
         : statements?.derived_fcff_annual
       : statements?.derived_fcff_quarterly;
+  const sharesForPeriod = (period: string) => {
+    if (period === 'TTM') return statements?.latest_shares_outstanding ?? null;
+    return statements?.shares_by_period?.[period.replace(' (TTM)', '')] ?? null;
+  };
+  const statementPeriodHeader = (report: StatementReport, period: string) => (
+    <span title={report.period_end_dates?.[period] ? `SEC period ended ${report.period_end_dates[period]}` : 'SEC period-end date unavailable'}>
+      <span>{period}</span>
+      {report.period_end_dates?.[period] && (
+        <span className="block text-[9px] font-normal text-terminal-muted">
+          {report.period_end_dates[period]}
+        </span>
+      )}
+    </span>
+  );
+  const hasMissingPeriodEndDates = currentStatementReport
+    ? currentStatementReport.periods.some((period) => !currentStatementReport.period_end_dates?.[period])
+    : false;
 
   return (
     <div
@@ -1461,7 +1478,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                         </span>
                       </div>
                       <span className="text-[10px] text-amber-300/80">
-                        Calculated figures — distinct from reported SEC filing rows
+                        Historical cap = SEC period-end shares × local period-end close; latest market cap is used for TTM.
                       </span>
                     </div>
                     <div className="scroll-visible" style={{ maxHeight: '280px' }}>
@@ -1472,9 +1489,9 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                               DERIVED COMPONENT
                             </th>
                             {currentDerivedFcff.periods.map((period) => (
-                              <th key={period} className="py-1 px-3 text-right font-bold whitespace-nowrap">
-                                {period}
-                              </th>
+                                    <th key={period} className="py-1 px-3 text-right font-bold whitespace-nowrap">
+                                      {statementPeriodHeader(currentDerivedFcff, period)}
+                                    </th>
                             ))}
                           </tr>
                         </thead>
@@ -1495,13 +1512,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                                   if (row.unit_type === 'percent') {
                                     displayStr = `${rawVal.toFixed(1)}%`;
                                   } else if (perShareMode) {
-                                    const cleanP = period.replace(' (TTM)', '');
-                                    const periodShares =
-                                      (period === 'TTM' ? statements?.latest_floating_shares : undefined) ||
-                                      statements?.shares_by_period?.[cleanP] ||
-                                      statements?.latest_floating_shares ||
-                                      data?.shares_outstanding ||
-                                      null;
+                                    const periodShares = sharesForPeriod(period);
                                     const v = periodShares && periodShares > 0 ? rawVal / periodShares : null;
                                     if (v != null) {
                                       displayStr = v < 0 ? `-$${Math.abs(v).toFixed(2)}` : `$${v.toFixed(2)}`;
@@ -1575,6 +1586,27 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
 
                 {/* Reported Financial Statement Table (Issue #15 visible scrollbar + sticky header/column) */}
                 <div className="border border-terminal-border rounded bg-terminal-card overflow-hidden">
+                  <div className="flex items-center justify-between gap-2 px-3 py-1 border-b border-terminal-border text-[9.5px] text-terminal-muted">
+                    <span>
+                      {hasMissingPeriodEndDates
+                        ? 'Exact SEC period-end date unavailable for some columns; fiscal labels are retained.'
+                        : 'SEC period-end dates are shown beneath fiscal-period labels.'}
+                    </span>
+                    {statements?.market_data_retrieved_at && (
+                      <span title={`Snapshot status: ${statements.market_data_status || 'unknown'}`}>
+                        CURRENT MARKET SNAPSHOT {statements.market_data_retrieved_at.slice(0, 10)}
+                        {statements.market_data_status === 'stale' ? ' · STALE' : ''}
+                      </span>
+                    )}
+                    {statements?.period_end_prices_status && (
+                      <span title={`Period-end close status: ${statements.period_end_prices_status}`}>
+                        PERIOD-END CLOSES {statements.period_end_prices_status.toUpperCase()}
+                        {statements.period_end_prices_retrieved_at
+                          ? ` · ${statements.period_end_prices_retrieved_at.slice(0, 10)}`
+                          : ''}
+                      </span>
+                    )}
+                  </div>
                   <div className="scroll-visible">
                     <table className="min-w-[800px] w-full text-[11px] tabular-numbers border-collapse">
                       <thead className="sticky top-0 z-30 bg-terminal-bg">
@@ -1584,7 +1616,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                           </th>
                           {currentStatementReport.periods.map((period) => (
                             <th key={period} className="py-1.5 px-3 text-right font-bold whitespace-nowrap">
-                              {period}
+                              {statementPeriodHeader(currentStatementReport, period)}
                             </th>
                           ))}
                         </tr>
@@ -1594,18 +1626,12 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                       <tr className="bg-cyan-950/20 border-b border-cyan-700/40 text-cyan-200 font-semibold">
                         <td
                           className="sticky left-0 z-10 bg-terminal-panel py-1 px-3 text-left truncate max-w-[250px] border-r border-cyan-700/40"
-                          title="Shares Outstanding (Period-End / Diluted) used as $/Share denominator"
+                          title="Historical values are SEC point-in-time shares. The current TTM value uses total shares from the local market snapshot."
                         >
-                          Shares Outstanding (Period-End / Diluted)
+                          Shares Outstanding (SEC Point-in-Time / Current TTM)
                         </td>
                         {currentStatementReport.periods.map((period) => {
-                          const cleanP = period.replace(' (TTM)', '');
-                          const sh =
-                            (period === 'TTM' ? statements?.latest_floating_shares : undefined) ||
-                            statements?.shares_by_period?.[cleanP] ||
-                            statements?.latest_floating_shares ||
-                            data?.shares_outstanding ||
-                            null;
+                          const sh = sharesForPeriod(period);
                           return (
                             <td key={`sh-${period}`} className="py-1 px-3 text-right whitespace-nowrap text-cyan-300">
                               {sh != null ? `${formatCurrencyCompact(sh).replace('$', '')} sh` : '—'}
@@ -1664,13 +1690,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                                   } else if (isShareCount) {
                                     displayStr = formatCurrencyCompact(rawVal).replace('$', '') + ' sh';
                                   } else {
-                                    const cleanP = period.replace(' (TTM)', '');
-                                    const periodShares =
-                                      (period === 'TTM' ? statements?.latest_floating_shares : undefined) ||
-                                      statements?.shares_by_period?.[cleanP] ||
-                                      statements?.latest_floating_shares ||
-                                      data?.shares_outstanding ||
-                                      null;
+                                    const periodShares = sharesForPeriod(period);
                                     val = periodShares && periodShares > 0 ? rawVal / periodShares : null;
                                     if (val != null) {
                                       displayStr = val < 0 ? `-$${Math.abs(val).toFixed(2)}` : `$${val.toFixed(2)}`;

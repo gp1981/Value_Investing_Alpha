@@ -4,7 +4,9 @@ export interface StockItem {
   company_name: string;
   sector: string;
   sic_code?: number | null;
-  price: number;
+  price: number | null;
+  market_data_retrieved_at?: string | null;
+  market_data_status?: string | null;
   market_cap: number;
   enterprise_value: number;
   ebit: number;
@@ -97,6 +99,8 @@ export interface CompanyDetailResponse {
   price: number;
   market_cap: number;
   shares_outstanding: number;
+  market_data_retrieved_at?: string | null;
+  market_data_status?: string | null;
   magic_formula: MagicFormulaDetails;
   greenwald: GreenwaldDetails;
   dcf: DCFDetails;
@@ -124,6 +128,7 @@ export interface StatementRow {
 
 export interface StatementReport {
   periods: string[];
+  period_end_dates?: Record<string, string>;
   rows: StatementRow[];
 }
 
@@ -148,7 +153,12 @@ export interface CompanyStatementsResponse {
   bank_debt_disclosures?: string[];
   rsu_disclosures?: string[];
   shares_by_period?: Record<string, number>;
+  latest_shares_outstanding?: number | null;
   latest_floating_shares?: number | null;
+  market_data_retrieved_at?: string | null;
+  market_data_status?: string | null;
+  period_end_prices_retrieved_at?: string | null;
+  period_end_prices_status?: string | null;
 }
 
 export interface NonRecurringItem {

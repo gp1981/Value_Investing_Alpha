@@ -3,6 +3,7 @@ from typing import Optional, List
 import os
 import io
 import json
+import math
 import re
 import pandas as pd
 from datetime import datetime, timezone
@@ -35,18 +36,20 @@ def _df_row_to_stock_item(row: dict, rank: int) -> ScreenerStockItem:
     if ey == 0.0 and ev > 0 and ebit > 0:
         ey = ebit / ev
 
-    price = float(row.get("price", 0.0) or (market_cap / max(1, float(row.get("shares_outstanding", 1)))))
+    raw_shares = float(row.get("shares_outstanding", 0.0) or 0.0)
+    shares = raw_shares if math.isfinite(raw_shares) and raw_shares > 0 else None
+    raw_price = float(row.get("price", 0.0) or 0.0)
+    price = raw_price if math.isfinite(raw_price) and raw_price > 0 else None
     
     # Greenwald / EPV estimates
-    shares = float(row.get("shares_outstanding", 1.0) or 1.0)
-    epv_total = float(row.get("epv", 0.0) or (ebit * 0.75 / 0.10 if ebit > 0 else 0.0))
-    epv_per_share = epv_total / shares if shares > 0 else 0.0
+    epv_total = float(row.get("epv", 0.0) or 0.0)
+    epv_per_share = epv_total / shares if epv_total > 0 and shares is not None else None
     
-    rep_val = float(row.get("reproduction_value", 0.0) or (float(row.get("total_assets", 0.0) or 0.0) * 0.8))
-    rep_per_share = rep_val / shares if shares > 0 else 0.0
+    rep_val = float(row.get("reproduction_value", 0.0) or 0.0)
+    rep_per_share = rep_val / shares if rep_val > 0 and shares is not None else None
     
-    epv_mos = 0.0
-    if price > 0 and epv_per_share > 0:
+    epv_mos = None
+    if price is not None and epv_per_share is not None and epv_per_share > 0:
         epv_mos = (epv_per_share - price) / epv_per_share
 
     sic = row.get("sic_code", None)
@@ -85,16 +88,24 @@ def _df_row_to_stock_item(row: dict, rank: int) -> ScreenerStockItem:
         company_name=str(row.get("company_name", row.get("ticker", "N/A"))),
         sector=str(row.get("sector", row.get("industry", "N/A"))),
         sic_code=sic,
-        price=round(price, 2),
+        price=round(price, 2) if price is not None else None,
+        market_data_retrieved_at=(
+            None if pd.isna(row.get("market_data_retrieved_at"))
+            else str(row.get("market_data_retrieved_at"))
+        ),
+        market_data_status=(
+            None if pd.isna(row.get("market_data_status"))
+            else str(row.get("market_data_status"))
+        ),
         market_cap=round(market_cap, 2),
         enterprise_value=round(ev, 2),
         ebit=round(ebit, 2),
         earnings_yield=round(ey, 4),
         return_on_capital=round(roc, 4),
         magic_formula_rank=int(row.get("magic_formula_rank", rank) or rank),
-        reproduction_value_per_share=round(rep_per_share, 2),
-        epv_per_share=round(epv_per_share, 2),
-        epv_margin_of_safety=round(epv_mos, 4),
+        reproduction_value_per_share=round(rep_per_share, 2) if rep_per_share is not None else None,
+        epv_per_share=round(epv_per_share, 2) if epv_per_share is not None else None,
+        epv_margin_of_safety=round(epv_mos, 4) if epv_mos is not None else None,
         traffic_light=str(row.get("traffic_light", "YELLOW")),
         wc_anomaly=str(row.get("wc_anomaly_signal", "NORMAL")),
         fcff_ttm=round(fcff_ttm, 2) if fcff_ttm != 0 else None,
@@ -218,7 +229,16 @@ def _normalize_csv_row(row: dict) -> dict:
         "WC Anomaly Signal": "wc_anomaly_signal",
         "Ticker": "ticker",
         "Company Name": "company_name",
+        "SIC": "sic_code",
         "Industry": "sector",
+        "Price": "price",
+        "Current Price": "price",
+        "Shares Outstanding": "shares_outstanding",
+        "Shares Outstanding (Period-End / Diluted)": "shares_outstanding",
+        "Market Data Retrieved At": "market_data_retrieved_at",
+        "Market Data Status": "market_data_status",
+        "last_updated": "market_data_retrieved_at",
+        "market_data_timestamp": "market_data_retrieved_at",
         "ebit_ttm": "ebit",
         "free_cash_flow_ttm": "free_cash_flow",
         "operating_cash_flow_ttm": "operating_cash_flow",

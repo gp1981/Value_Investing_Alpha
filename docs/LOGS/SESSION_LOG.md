@@ -2058,3 +2058,143 @@
 
 ### Immediate Next Step
 - Deploy the parser update, upload the local `company_data.csv` with `sic_code` to the bucket root, then verify the live health file size and screener results including SIC values.
+
+---
+
+## Session 16 - Screener Price and Per-Share Valuation Data Integrity
+- **Date**: 2026-12-13
+- **Goal**: Diagnose and fix the excessively large `PRICE`, `REP/SH`, and `EPV/SH` values shown after the CSV/SIC parser deployment.
+
+### Findings & Actions
+1. **Production root cause**:
+   - The live screener endpoint returned 1,800 cached rows with real tickers and SIC codes, so the CSV upload/parser worked.
+   - The uploaded CSV has `Market Cap MUSD`, financial statement values, and `sic_code`, but no `price` or `shares_outstanding`.
+   - `_df_row_to_stock_item()` treated absent `shares_outstanding` as one share, then used market cap as the missing price and divided total-company EPV/reproduction values by one. Live NVR values confirmed the bug (`PRICE` = `$14,072,000,000`, `REP/SH` = `$4,452,760,000`, `EPV/SH` = `$138,616,072,500`).
+2. **Fix**:
+   - Removed the one-share assumption. Price is now derived from market cap only when an actual positive share count exists; per-share values and EPV margin of safety are `null` when their required inputs are absent.
+   - Added CSV aliases for `Price`, `Current Price`, and `Shares Outstanding`; frontend renders missing values as `—` and keeps null numeric values out of numeric filters.
+   - Updated the Cloud Run CSV guide and roadmap with the required price/share data and deployment step.
+3. **Verification**:
+   - Focused screener parser/valuation tests: **4 passed**.
+   - Full `.venv/bin/pytest tests/ -q`: **45 passed**.
+   - `cd frontend && npm run build`: **Passed** (TypeScript and Vite production build).
+   - Actual local CSV endpoint probe: `source=cache`, `total=1800`; `NVR`, `PHM`, and `ABUS` now return `null` for unavailable price/per-share values instead of fabricated billion-dollar figures.
+   - Cloud Run was not modified; deploy the new code and provide a CSV with `shares_outstanding` plus `price` (or market cap for price derivation) to display numeric values.
+
+### Files Touched
+- `src/api/routes/screener.py`, `src/api/schemas/screener.py`, `tests/test_api.py`
+- `frontend/src/components/ScreenerTable.tsx`, `frontend/src/types.ts`
+- `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Add `shares_outstanding` and `price` to the uploaded CSV (or at least actual shares so price can be derived), deploy the per-share fix to Cloud Run, and verify `/api/screener/results?limit=5` before refreshing the page.
+
+---
+
+## Session 17 - Local Historical Market Data for Financials
+- **Date**: 2026-12-13
+- **Goal**: Complete the local market-data export and use SEC-period-end prices with SEC point-in-time shares to calculate historical market caps in Financials.
+
+### Findings & Actions
+1. **Local generator contract**:
+   - `--refresh-market-data` now reads SEC annual/quarterly fact dates locally and requests the corresponding prior trading-session closes from yfinance.
+   - XLSX/CSV exports include a JSON `Period-End Prices` date-to-close map, retrieval timestamp, and `fresh` / `partial` / `stale` / `unavailable` status. Failed refreshes preserve the previous map.
+2. **Alpha app behavior**:
+   - The local snapshot parser validates and reads the period-end price map.
+   - Annual/quarterly derived market caps are calculated only when both an SEC point-in-time share count and a matching period-end close exist. Current market cap remains sourced from the uploaded latest snapshot for the TTM column.
+   - The Financials UI reports historical close coverage/status and describes the period-end market-cap calculation.
+3. **Verification**:
+   - Alpha full test suite: **47 passed**.
+   - Market-data generator full test suite: **27 passed**.
+   - `cd frontend && npm run build`: **Passed**.
+   - `git diff --check`: **Passed** in both repositories.
+   - No local production-file refresh, Cloud Run upload, deployment, or commit was performed.
+
+### Files Touched
+- Alpha: `src/api/routes/company.py`, `src/api/schemas/company.py`, `frontend/src/types.ts`, `frontend/src/components/CompanyDrawer.tsx`, `tests/test_api.py`, `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+- Generator repository: `src/data/market_provider.py`, `src/utils/enrich_data.py`, `src/utils/excel_exporter.py`, `tests/test_market_data_export.py`, `README.md`
+
+### Immediate Next Step
+- Refresh the local screener XLSX/CSV using the updated generator, confirm its exported current and period-end columns/statuses, convert/upload the UTF-8 CSV, and deploy the Alpha code before validating historical market-cap values in Cloud Run.
+
+---
+
+## Session 18 - Verify XLSX Market Snapshot Export
+- **Date**: 2026-12-13
+- **Goal**: Confirm the user's current Downloads CSV can be refreshed into the workbook/CSV contract required by the app.
+
+### Findings & Actions
+1. **Input file**:
+   - `/Users/gabrielepicheo/Downloads/company_data.csv` exists with 3,640 rows. `price`, `market_cap`, and `market_cap_musd` are populated for 3,638 rows; `shares_outstanding`, `sic_code`, `Repro Value`, and `EPV` are populated for all 3,640.
+   - No `/Users/gabrielepicheo/Downloads/company_data.xlsx` currently exists. The CSV has legacy `last_updated` rather than the standard market-data retrieval timestamp column.
+2. **XLSX timestamp fix and regression**:
+   - Updated the generator to write `Market Data Retrieved At` as a canonical output field instead of relying on the legacy `last_updated` alias, which the Excel exporter would omit.
+   - Expanded the integration test to exercise both CSV and XLSX refresh/export paths and assert the required market, valuation, SIC, and historical-price columns.
+3. **Verification**:
+   - Generator full test suite: **28 passed**.
+   - Generator `git diff --check`: **Passed**.
+   - The user's actual data was inspected for headers and populated counts only; no refresh or overwrite was run.
+
+### Files Touched
+- Generator repository: `src/utils/enrich_data.py`, `tests/test_market_data_export.py`
+- Alpha handoff: `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Create a backup XLSX copy from the source CSV, run `--refresh-market-data` against that XLSX, and verify the exported workbook before converting it to UTF-8 CSV for Cloud Run.
+
+---
+
+## Session 19 - Validate Repository CSV Before Cloud Upload
+- **Date**: 2026-12-13
+- **Goal**: Check `output/company_data.csv` against the Cloud Run upload contract and confirm local screener parsing before the user's GCloud update.
+
+### Findings & Actions
+1. **CSV contract and data checks**:
+   - `output/company_data.csv` exists, is 10,020,632 bytes, and contains 3,640 unique ticker rows and 51 columns.
+   - Required current fields (`Price`, `Shares Outstanding`, `Market Cap MUSD`, `Market Data Retrieved At`, `Market Data Status`), valuation fields (`Repro Value`, `EPV`), and SIC are populated for all 3,640 rows.
+   - All rows report current market data `fresh`; timestamps parse for all rows. Price × shares and market cap MUSD agree within 20% for every row.
+   - The historical price map parses with 134,057 date/price entries. Coverage statuses are 2,971 `fresh`, 641 `partial`, and 28 `unavailable`; historical market cap will be absent where no matching close exists.
+   - The CSV uses the exported `SIC` header. Initially the local endpoint returned null SIC values; added the `SIC` alias and changed the regression fixture to verify workbook-exported SIC parsing and financial exclusion. No rows in this CSV have a financial SIC code (6000-6999), so the production data alone cannot demonstrate that exclusion changes its count.
+2. **Local endpoint probe**:
+   - `/api/screener/results?limit=5&min_market_cap=0` returned HTTP 200 from the local cache with 3,640 rows; current price, market cap, SIC, and per-share fields were populated for the sampled results after the alias fix.
+3. **Verification and deployment status**:
+   - Alpha full backend suite: **47 passed**.
+   - Frontend production build: **Passed**.
+   - `git diff --check`: **Passed**.
+   - Alpha application changes remain uncommitted; generator-repository changes remain uncommitted. No GCloud upload or deployment was performed.
+
+### Files Touched
+- `src/api/routes/screener.py`
+- `tests/test_api.py`
+- `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`
+- `docs/PLAN.md`
+- `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Review and commit/push the required Alpha application changes so Cloud Build deploys the current snapshot/period-end parsing, then continue with the CSV upload step and verify Cloud Run's storage and screener endpoints before refreshing the web app.
+
+---
+
+## Session 20 - Finalize Market Data Changes
+- **Date**: 2026-12-13
+- **Goal**: Validate and commit the Alpha application changes for the local market-data contract, while preparing a separate commit message for the generator repository.
+
+### Findings & Actions
+1. **Alpha app**:
+   - Completed the local snapshot contract for latest price, shares, market cap, retrieval/status metadata, and historical period-end prices. Financials uses current market cap for TTM and only calculates historical market caps where SEC point-in-time shares and a matching locally stored close are both available.
+   - Fixed parsing for the actual Excel-exported `SIC` header; updated the Cloud Run guide to document both `SIC` and `sic_code`, historical-market-data statuses, and the remaining upload/deployment procedure.
+2. **Generator repository handoff**:
+   - The sibling repository has separate uncommitted changes for yfinance period-end closes, SEC date collection, refresh-state preservation, workbook/CSV export, and tests. It was not committed here; its suite passed and a commit message is supplied in the handoff.
+3. **Verification**:
+   - Alpha `.venv/bin/pytest tests/ -q`: **47 passed**.
+   - `cd frontend && npm run build`: **Passed**.
+   - Generator `.venv/bin/pytest tests/ -q`: **28 passed**.
+   - `git diff --check`: **Passed** in both repositories.
+   - No Cloud Run upload or deployment was performed.
+
+### Files Touched
+- Alpha: `src/api/routes/company.py`, `src/api/routes/screener.py`, `src/api/schemas/company.py`, `src/api/schemas/screener.py`, `frontend/src/components/CompanyDrawer.tsx`, `frontend/src/components/ScreenerTable.tsx`, `frontend/src/types.ts`, `tests/test_api.py`, `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+- Generator repository (left for separate commit): `src/data/market_provider.py`, `src/utils/enrich_data.py`, `src/utils/excel_exporter.py`, `tests/test_market_data_export.py`, `README.md`
+
+### Immediate Next Step
+- Push/deploy the Alpha commit, upload the validated `output/company_data.csv` to the GCS bucket root, verify `/health/storage` and `/api/screener/results`, then hard-refresh the web app.

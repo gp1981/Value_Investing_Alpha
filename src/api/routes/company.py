@@ -5,6 +5,9 @@ import logging
 import os
 import re
 import difflib
+import math
+import json
+from collections import Counter
 from datetime import date, timedelta
 import pandas as pd
 import edgar
@@ -47,6 +50,7 @@ from src.api.schemas.company import (
 )
 from src.engine.horizon_metrics import compute_company_horizon_metrics
 from src.api.deps import get_integrator, get_sec_provider
+from src.utils.storage import get_company_data_csv
 from src.engine.integrator import DataIntegrator
 from src.data.sec_provider import SECProvider
 from src.models.magic_formula import MagicFormulaModel
@@ -128,7 +132,166 @@ def list_edgar_forms():
     """Return supported SEC EDGAR filing forms and their edgartools data-object descriptions."""
     return {"forms": EDGAR_FORM_CATALOG}
 
-def _dataframe_to_statement_report(df: Optional[pd.DataFrame]) -> Optional[StatementReport]:
+
+def _load_local_market_snapshot(ticker: str) -> Dict[str, Any]:
+    """Read current market fields from the locally generated screener CSV."""
+    path = get_company_data_csv()
+    if not os.path.isfile(path):
+        return {}
+    try:
+        df = pd.read_csv(path)
+    except (OSError, UnicodeDecodeError, pd.errors.ParserError) as exc:
+        logger.warning("Could not read local market snapshot %s: %s", path, exc)
+        return {}
+    if df.empty:
+        return {}
+
+    df.columns = [str(column).lstrip("\ufeff").strip() for column in df.columns]
+    ticker_col = next((column for column in df.columns if column.lower() == "ticker"), None)
+    if not ticker_col:
+        logger.warning("Local market snapshot %s has no ticker column", path)
+        return {}
+    matches = df[df[ticker_col].astype(str).str.strip().str.upper() == ticker.upper()]
+    if matches.empty:
+        return {}
+    row = matches.iloc[0]
+
+    def numeric_value(columns: tuple[str, ...]) -> Optional[float]:
+        for column in columns:
+            value = row.get(column)
+            if value is None or pd.isna(value):
+                continue
+            try:
+                parsed = float(str(value).replace(",", "").replace("$", "").strip())
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(parsed) and parsed > 0:
+                return parsed
+        return None
+
+    market_cap = numeric_value(("market_cap", "Market Cap"))
+    if market_cap is None:
+        market_cap_musd = numeric_value(("Market Cap MUSD", "market_cap_musd"))
+        market_cap = market_cap_musd * 1_000_000 if market_cap_musd is not None else None
+    retrieved_at = next(
+        (
+            str(row[column]).strip()
+            for column in ("Market Data Retrieved At", "market_data_retrieved_at", "last_updated")
+            if column in row.index and pd.notna(row[column]) and str(row[column]).strip()
+        ),
+        None,
+    )
+    status = next(
+        (
+            str(row[column]).strip().lower()
+            for column in ("Market Data Status", "market_data_status")
+            if column in row.index and pd.notna(row[column]) and str(row[column]).strip()
+        ),
+        None,
+    )
+    period_end_prices = {}
+    raw_period_end_prices = next(
+        (
+            row[column]
+            for column in ("Period-End Prices", "period_end_prices")
+            if column in row.index and pd.notna(row[column]) and str(row[column]).strip()
+        ),
+        None,
+    )
+    if raw_period_end_prices is not None:
+        try:
+            parsed_prices = (
+                json.loads(raw_period_end_prices)
+                if isinstance(raw_period_end_prices, str)
+                else raw_period_end_prices
+            )
+            if not isinstance(parsed_prices, dict):
+                raise ValueError("period-end prices must be a JSON object")
+            for raw_date, raw_price in parsed_prices.items():
+                period_end = pd.to_datetime(raw_date, errors="coerce")
+                try:
+                    price = float(raw_price)
+                except (TypeError, ValueError):
+                    continue
+                if pd.notna(period_end) and math.isfinite(price) and price > 0:
+                    period_end_prices[period_end.date().isoformat()] = price
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            logger.warning("Could not parse period-end prices for %s in %s: %s", ticker, path, exc)
+    period_prices_retrieved_at = next(
+        (
+            str(row[column]).strip()
+            for column in (
+                "Period-End Prices Retrieved At",
+                "period_end_prices_retrieved_at",
+            )
+            if column in row.index and pd.notna(row[column]) and str(row[column]).strip()
+        ),
+        None,
+    )
+    period_prices_status = next(
+        (
+            str(row[column]).strip().lower()
+            for column in ("Period-End Prices Status", "period_end_prices_status")
+            if column in row.index and pd.notna(row[column]) and str(row[column]).strip()
+        ),
+        None,
+    )
+    return {
+        "price": numeric_value(("Price", "price", "Current Price")),
+        "shares_outstanding": numeric_value(("Shares Outstanding", "shares_outstanding")),
+        "market_cap": market_cap,
+        "market_data_retrieved_at": retrieved_at,
+        "market_data_status": status,
+        "period_end_prices": period_end_prices,
+        "period_end_prices_retrieved_at": period_prices_retrieved_at,
+        "period_end_prices_status": period_prices_status,
+    }
+
+
+def _period_end_dates_from_facts(facts_df: Optional[pd.DataFrame], periods: List[str]) -> Dict[str, str]:
+    """Map fiscal statement labels to the end dates present in SEC XBRL facts."""
+    if facts_df is None or facts_df.empty or not periods:
+        return {}
+
+    from edgar.dates import calculate_fiscal_year_for_label, fiscal_year_end_month as normalize_fye_month
+
+    fy_end_months = []
+    for _, row in facts_df.iterrows():
+        if str(row.get("fiscal_period", "")).upper() != "FY":
+            continue
+        end = pd.to_datetime(row.get("period_end"), errors="coerce")
+        if pd.notna(end):
+            fy_end_months.append(normalize_fye_month(end.month, end.day))
+    fiscal_year_end_month = Counter(fy_end_months).most_common(1)[0][0] if fy_end_months else 12
+
+    period_set = set(periods)
+    dates_by_period: Dict[str, List[date]] = {}
+    for _, row in facts_df.iterrows():
+        period_type = str(row.get("fiscal_period", "")).upper()
+        end = pd.to_datetime(row.get("period_end"), errors="coerce")
+        if pd.isna(end):
+            continue
+        end_date = end.date()
+        fiscal_year = calculate_fiscal_year_for_label(end_date, fiscal_year_end_month)
+        if period_type == "FY":
+            label = f"FY {fiscal_year}"
+        elif period_type in {"Q1", "Q2", "Q3", "Q4"}:
+            label = f"{period_type} {fiscal_year}"
+        else:
+            continue
+        if label in period_set:
+            dates_by_period.setdefault(label, []).append(end_date)
+
+    return {
+        period: max(period_dates).isoformat()
+        for period, period_dates in dates_by_period.items()
+    }
+
+
+def _dataframe_to_statement_report(
+    df: Optional[pd.DataFrame],
+    period_end_dates: Optional[Dict[str, str]] = None,
+) -> Optional[StatementReport]:
     """Helper to convert edgartools MultiPeriodStatement DataFrame to StatementReport schema."""
     if df is None or df.empty:
         return None
@@ -172,7 +335,16 @@ def _dataframe_to_statement_report(df: Optional[pd.DataFrame]) -> Optional[State
             values=vals
         ))
         
-    return StatementReport(periods=[str(p) for p in period_cols], rows=rows)
+    periods = [str(p) for p in period_cols]
+    return StatementReport(
+        periods=periods,
+        period_end_dates={
+            period: end_date
+            for period, end_date in (period_end_dates or {}).items()
+            if period in periods
+        },
+        rows=rows,
+    )
 
 @router.get("/{ticker}", response_model=CompanyDetailResponse)
 def get_company_details(
@@ -195,6 +367,7 @@ def get_company_details(
     
     fs = None
     md = None
+    market_snapshot: Dict[str, Any] = {}
     # Normalize common share-class tickers (e.g., BRK.B -> BRK-B for yfinance/SEC)
     candidate_tickers = [clean_ticker]
     if "." in clean_ticker:
@@ -202,13 +375,30 @@ def get_company_details(
 
     for cand in candidate_tickers:
         try:
-            fs, md = integrator.fetch_company_data(cand, enrich=True)
+            fs = integrator.sec.get_financials(cand, enrich=True)
+            market_snapshot = _load_local_market_snapshot(cand)
+            if (
+                fs is not None
+                and market_snapshot.get("price") is not None
+                and market_snapshot.get("market_cap") is not None
+                and market_snapshot.get("shares_outstanding") is not None
+            ):
+                from src.data.schemas import MarketData
+                md = MarketData(
+                    ticker=cand,
+                    price=market_snapshot["price"],
+                    market_cap=market_snapshot["market_cap"],
+                    shares_outstanding=int(market_snapshot["shares_outstanding"]),
+                    last_updated=market_snapshot.get("market_data_retrieved_at") or "",
+                )
             if fs is not None and md is not None:
                 clean_ticker = cand
                 break
-        except Exception:
+        except Exception as exc:
+            logger.warning("Could not assemble SEC and local market data for %s: %s", cand, exc)
             fs = None
             md = None
+            market_snapshot = {}
 
     if fs is None or md is None:
         # Provide sample fallback for demonstration or offline testing
@@ -244,6 +434,10 @@ def get_company_details(
                 shares_outstanding=15300000000,
                 last_updated="2026-11-15T00:00:00"
             )
+            market_snapshot = {
+                "market_data_retrieved_at": md.last_updated,
+                "market_data_status": "sample",
+            }
         else:
             # Classify why retrieval failed (non-SEC/foreign issuer vs invalid ticker vs SEC network error)
             err_cat = "ticker_not_found"
@@ -415,6 +609,8 @@ def get_company_details(
         price=round(md.price, 2),
         market_cap=round(md.market_cap, 2),
         shares_outstanding=md.shares_outstanding,
+        market_data_retrieved_at=market_snapshot.get("market_data_retrieved_at"),
+        market_data_status=market_snapshot.get("market_data_status"),
         magic_formula=magic_formula_details,
         greenwald=greenwald_details,
         dcf=dcf_details,
@@ -593,7 +789,11 @@ def _reorder_balance_sheet(bs_rep: Optional[StatementReport]) -> Optional[Statem
     if total_l_and_e_row:
         ordered.append(total_l_and_e_row)
 
-    return StatementReport(periods=bs_rep.periods, rows=ordered)
+    return StatementReport(
+        periods=bs_rep.periods,
+        period_end_dates=bs_rep.period_end_dates,
+        rows=ordered,
+    )
 
 
 def _find_row_values(report: Optional[StatementReport], keywords: tuple) -> Dict[str, Optional[float]]:
@@ -667,6 +867,47 @@ def _ensure_derived_capex_row(cf_rep: Optional[StatementReport]) -> Optional[Sta
     return cf_rep
 
 
+def _extract_period_end_shares(*reports: Optional[StatementReport]) -> Dict[str, float]:
+    """Extract only SEC point-in-time common shares from balance-sheet reports."""
+    shares_by_period: Dict[str, float] = {}
+    for target_concept in ("commonstocksharesoutstanding", "entitycommonstocksharesoutstanding"):
+        for report in reports:
+            if not report:
+                continue
+            for row in report.rows:
+                concept = row.concept.split(":")[-1].lower()
+                if row.is_abstract or concept != target_concept:
+                    continue
+                for period, value in row.values.items():
+                    if value is None:
+                        continue
+                    shares = float(value)
+                    if math.isfinite(shares) and shares > 0:
+                        shares_by_period.setdefault(period, shares)
+    return shares_by_period
+
+
+def _calculate_period_end_market_caps(
+    shares_by_period: Dict[str, float],
+    period_end_dates: Dict[str, str],
+    period_end_prices: Dict[str, float],
+) -> Dict[str, float]:
+    """Calculate historical market caps only where SEC shares and local closes align."""
+    market_caps = {}
+    for period, shares in shares_by_period.items():
+        period_end = period_end_dates.get(period)
+        price = period_end_prices.get(period_end) if period_end else None
+        if (
+            price is not None
+            and math.isfinite(shares)
+            and shares > 0
+            and math.isfinite(price)
+            and price > 0
+        ):
+            market_caps[period] = shares * price
+    return market_caps
+
+
 def _build_ttm_statement(
     annual_rep: Optional[StatementReport],
     quarterly_rep: Optional[StatementReport],
@@ -707,7 +948,15 @@ def _build_ttm_statement(
                 is_abstract=False, is_total=r.is_total, is_derived=r.is_derived,
                 unit_type=r.unit_type, values=vals,
             ))
-        return StatementReport(periods=new_periods, rows=new_rows)
+        return StatementReport(
+            periods=new_periods,
+            period_end_dates={
+                new_period: quarterly_rep.period_end_dates[period]
+                for period, new_period in zip(q_periods[:valid_len], new_periods)
+                if period in quarterly_rep.period_end_dates
+            },
+            rows=new_rows,
+        )
 
     if not annual_rep:
         return None
@@ -743,7 +992,16 @@ def _build_ttm_statement(
             is_abstract=False, is_total=ar.is_total, is_derived=ar.is_derived,
             unit_type=ar.unit_type, values=new_vals,
         ))
-    return StatementReport(periods=ttm_periods, rows=ttm_rows)
+    period_end_dates = dict(annual_rep.period_end_dates)
+    if quarterly_rep.periods:
+        latest_quarter = quarterly_rep.periods[0]
+        if latest_quarter in quarterly_rep.period_end_dates:
+            period_end_dates["TTM"] = quarterly_rep.period_end_dates[latest_quarter]
+    return StatementReport(
+        periods=ttm_periods,
+        period_end_dates={period: period_end_dates[period] for period in ttm_periods if period in period_end_dates},
+        rows=ttm_rows,
+    )
 
 
 def _build_derived_fcff_report(
@@ -751,6 +1009,7 @@ def _build_derived_fcff_report(
     cf_rep: Optional[StatementReport],
     market_cap: Optional[float],
     annual_fcff_5y_avg: Optional[float] = None,
+    market_cap_by_period: Optional[Dict[str, float]] = None,
 ) -> Optional[StatementReport]:
     """
     Build line-by-line Derived FCFF section (Methodology Sec. 4) across all periods:
@@ -809,7 +1068,15 @@ def _build_derived_fcff_report(
                 fcff_5y_vals[p] = round(avg_v * 4.0, 2) if is_quarterly else round(avg_v, 2)
                 continue
         fcff_5y_vals[p] = None
-    mc_vals = {p: (round(market_cap, 2) if (i == 0 and market_cap) else None) for i, p in enumerate(periods)}
+    market_cap_by_period = market_cap_by_period or {}
+    mc_vals = {}
+    for period in periods:
+        if period == "TTM":
+            mc_vals[period] = round(market_cap, 2) if market_cap else None
+            continue
+        base_period = period.removesuffix(" (TTM)")
+        period_market_cap = market_cap_by_period.get(base_period)
+        mc_vals[period] = round(period_market_cap, 2) if period_market_cap else None
 
     rows = [
         StatementRow(concept="Derived_CFO", label="Cash Flow from Operations (CFO)", depth=0, is_derived=True, unit_type="currency", values=cfo_vals),
@@ -818,9 +1085,17 @@ def _build_derived_fcff_report(
         StatementRow(concept="Derived_CapEx", label="Less: Capital Expenditures (CapEx)", depth=0, is_derived=True, unit_type="currency", values=capex_vals),
         StatementRow(concept="Derived_FCFF", label="Derived FCFF = CFO − CapEx", depth=0, is_total=True, is_derived=True, unit_type="currency", values=fcff_vals),
         StatementRow(concept="Derived_FCFF_5Y_Avg", label="FCFF 5-Year Average (Trailing 5 FY)", depth=0, is_derived=True, unit_type="currency", values=fcff_5y_vals),
-        StatementRow(concept="Derived_MarketCap", label="Market Capitalization (Current MC)", depth=0, is_derived=True, unit_type="currency", values=mc_vals),
+        StatementRow(concept="Derived_MarketCap", label="Market Capitalization (Period-End; Current TTM)", depth=0, is_derived=True, unit_type="currency", values=mc_vals),
     ]
-    return StatementReport(periods=periods, rows=rows)
+    return StatementReport(
+        periods=periods,
+        period_end_dates={
+            period: cf_rep.period_end_dates[period]
+            for period in periods
+            if period in cf_rep.period_end_dates
+        },
+        rows=rows,
+    )
 
 
 def _extract_filing_wacc_and_risks(comp) -> tuple[Optional[float], Optional[str], List[str], List[str]]:
@@ -899,12 +1174,33 @@ def get_company_multiperiod_statements(
 
     try:
         comp = edgar.Company(clean_ticker)
+        statement_facts_df: Optional[pd.DataFrame] = None
+        statement_facts_loaded = False
+
+        def _period_dates(period_labels: List[str]) -> Dict[str, str]:
+            nonlocal statement_facts_df, statement_facts_loaded
+            if not statement_facts_loaded:
+                statement_facts_loaded = True
+                try:
+                    facts = comp.get_facts()
+                    if facts is not None:
+                        statement_facts_df = facts.to_dataframe(columns=["period_end", "fiscal_period"])
+                except Exception as exc:
+                    logger.warning("Could not extract SEC period-end dates for %s: %s", clean_ticker, exc)
+            return _period_end_dates_from_facts(statement_facts_df, period_labels)
 
         def _fetch_stmt(fn, **kw):
             try:
                 stmt = fn(**kw)
-                return _dataframe_to_statement_report(stmt.to_dataframe()) if stmt else None
-            except Exception:
+                if not stmt:
+                    return None
+                period_labels = [str(period) for period in getattr(stmt, "periods", [])]
+                return _dataframe_to_statement_report(
+                    stmt.to_dataframe(),
+                    _period_dates(period_labels),
+                )
+            except Exception as exc:
+                logger.warning("Could not construct SEC statement for %s: %s", clean_ticker, exc)
                 return None
 
         bs_report = _reorder_balance_sheet(_fetch_stmt(comp.balance_sheet, periods=periods))
@@ -926,76 +1222,48 @@ def get_company_multiperiod_statements(
         q_ttm_is = _build_ttm_statement(is_report, q_is_report, rolling=True)
         q_ttm_cf = _build_ttm_statement(cf_report, q_cf_report, rolling=True)
 
-        # Extract per-period shares for $/Share toggle (strictly share counts, never EPS/per-share)
-        shares_by_period: Dict[str, float] = {}
-        share_concept_priority = (
-            "commonstocksharesoutstanding",
-            "entitycommonstocksharesoutstanding",
-            "weightedaveragenumberofdilutedsharesoutstanding",
-            "weightedaveragenumberofsharesoutstandingdiluted",
-            "weightedaveragenumberofsharesoutstandingbasic",
+        shares_by_period = _extract_period_end_shares(bs_report, q_bs_report)
+        market_snapshot = _load_local_market_snapshot(clean_ticker)
+        latest_shares = market_snapshot.get("shares_outstanding")
+        market_cap_val = market_snapshot.get("market_cap")
+        period_end_dates = {}
+        if bs_report:
+            period_end_dates.update(bs_report.period_end_dates)
+        if q_bs_report:
+            period_end_dates.update(q_bs_report.period_end_dates)
+        market_cap_by_period = _calculate_period_end_market_caps(
+            shares_by_period,
+            period_end_dates,
+            market_snapshot.get("period_end_prices", {}),
         )
-        for rep in (bs_report, is_report, q_bs_report, q_is_report):
-            if not rep:
-                continue
-            for target_c in share_concept_priority:
-                matched = False
-                for row in rep.rows:
-                    if row.is_abstract:
-                        continue
-                    c_low = row.concept.lower()
-                    l_low = row.label.lower()
-                    if "pershare" in c_low or "per share" in l_low or "earningspershare" in c_low or "dividend" in c_low:
-                        continue
-                    if target_c in c_low:
-                        for p, v in row.values.items():
-                            if v and v > 0 and p not in shares_by_period:
-                                shares_by_period[p] = float(v)
-                                matched = True
-                        if matched:
-                            break
-                if matched:
-                    break
-
-        # Backfill missing Q4 YYYY quarterly shares from FY YYYY annual shares
-        for p in list(shares_by_period.keys()):
-            if p.startswith("FY "):
-                yr = p.replace("FY ", "").strip()
-                q4_key = f"Q4 {yr}"
-                if q4_key not in shares_by_period:
-                    shares_by_period[q4_key] = shares_by_period[p]
-
-        latest_floating: Optional[float] = None
-        market_cap_val: Optional[float] = None
-        try:
-            import yfinance as yf
-            info = yf.Ticker(clean_ticker).info or {}
-            latest_floating = float(info.get("floatShares") or info.get("sharesOutstanding") or 0) or None
-            market_cap_val = float(info.get("marketCap") or 0) or None
-        except Exception:
-            latest_floating = None
-
-        # Guard against unit mismatch (e.g., XBRL reporting shares in thousands/millions while statements are in $)
-        if latest_floating and latest_floating > 1_000_000 and shares_by_period:
-            shares_by_period = {
-                p: (v * 1_000_000 if v < 100_000 else v * 1_000 if v < latest_floating / 100 else v)
-                for p, v in shares_by_period.items()
-            }
-
-        if not latest_floating and shares_by_period:
-            first_p = next(iter(shares_by_period))
-            latest_floating = shares_by_period[first_p]
 
         # Derived FCFF Sections (Annual, Quarterly, TTM)
-        derived_fcff_annual = _build_derived_fcff_report(is_report, cf_report, market_cap_val)
+        derived_fcff_annual = _build_derived_fcff_report(
+            is_report,
+            cf_report,
+            market_cap_val,
+            market_cap_by_period=market_cap_by_period,
+        )
         annual_5y_avg = None
         if derived_fcff_annual:
             for r in derived_fcff_annual.rows:
                 if r.concept == "Derived_FCFF_5Y_Avg" and derived_fcff_annual.periods:
                     annual_5y_avg = r.values.get(derived_fcff_annual.periods[0])
                     break
-        derived_fcff_quarterly = _build_derived_fcff_report(q_is_report, q_cf_report, market_cap_val, annual_5y_avg)
-        derived_fcff_ttm = _build_derived_fcff_report(ttm_is, ttm_cf, market_cap_val, annual_5y_avg)
+        derived_fcff_quarterly = _build_derived_fcff_report(
+            q_is_report,
+            q_cf_report,
+            market_cap_val,
+            annual_5y_avg,
+            market_cap_by_period,
+        )
+        derived_fcff_ttm = _build_derived_fcff_report(
+            ttm_is,
+            ttm_cf,
+            market_cap_val,
+            annual_5y_avg,
+            market_cap_by_period,
+        )
 
         # Filing-sourced WACC & Risk Disclosures (Bank Debt, RSUs)
         filing_wacc_pct, filing_wacc_note, bank_debt_disclosures, rsu_disclosures = _extract_filing_wacc_and_risks(comp)
@@ -1021,7 +1289,12 @@ def get_company_multiperiod_statements(
             bank_debt_disclosures=bank_debt_disclosures,
             rsu_disclosures=rsu_disclosures,
             shares_by_period=shares_by_period,
-            latest_floating_shares=latest_floating,
+            latest_shares_outstanding=latest_shares,
+            latest_floating_shares=latest_shares,
+            market_data_retrieved_at=market_snapshot.get("market_data_retrieved_at"),
+            market_data_status=market_snapshot.get("market_data_status"),
+            period_end_prices_retrieved_at=market_snapshot.get("period_end_prices_retrieved_at"),
+            period_end_prices_status=market_snapshot.get("period_end_prices_status"),
         )
         _statements_cache[cache_key] = res
         return res

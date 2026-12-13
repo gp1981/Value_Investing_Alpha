@@ -72,7 +72,9 @@ class CompanyDetailResponse(BaseModel):
     industry: Optional[str] = Field(default="N/A", description="Industry classification")
     price: float = Field(..., description="Current market share price")
     market_cap: float = Field(..., description="Current market capitalization")
-    shares_outstanding: int = Field(..., description="Total diluted shares outstanding")
+    shares_outstanding: int = Field(..., description="Latest total shares outstanding from market data")
+    market_data_retrieved_at: Optional[str] = Field(default=None, description="Local market-data retrieval timestamp")
+    market_data_status: Optional[str] = Field(default=None, description="Market-data status: fresh, stale, or unavailable")
     magic_formula: MagicFormulaDetails
     greenwald: GreenwaldDetails
     dcf: DCFDetails
@@ -100,6 +102,10 @@ class StatementRow(BaseModel):
 class StatementReport(BaseModel):
     """Full statement report containing period header columns and rows."""
     periods: List[str] = Field(default_factory=list, description="Fiscal period columns (e.g. ['FY 2026', 'FY 2025'])")
+    period_end_dates: Dict[str, str] = Field(
+        default_factory=dict,
+        description="SEC XBRL period-end date by fiscal period label (YYYY-MM-DD)",
+    )
     rows: List[StatementRow] = Field(default_factory=list, description="Ordered statement line items")
 
 class CompanyStatementsResponse(BaseModel):
@@ -123,8 +129,34 @@ class CompanyStatementsResponse(BaseModel):
     filing_wacc_note: Optional[str] = Field(default=None, description="Source excerpt for filing WACC")
     bank_debt_disclosures: List[str] = Field(default_factory=list, description="Bank debt / revolving credit facility excerpts from filings")
     rsu_disclosures: List[str] = Field(default_factory=list, description="Restricted Stock Units (RSUs) excerpts from filings")
-    shares_by_period: Dict[str, float] = Field(default_factory=dict, description="Diluted/floating shares per period for $/share toggle")
-    latest_floating_shares: Optional[float] = Field(default=None, description="Latest floating/diluted shares for TTM $/share")
+    shares_by_period: Dict[str, float] = Field(
+        default_factory=dict,
+        description="SEC point-in-time common shares outstanding by fiscal period",
+    )
+    latest_shares_outstanding: Optional[float] = Field(
+        default=None,
+        description="Latest total shares outstanding from the local market-data snapshot",
+    )
+    latest_floating_shares: Optional[float] = Field(
+        default=None,
+        description="Deprecated alias for latest_shares_outstanding",
+    )
+    market_data_retrieved_at: Optional[str] = Field(
+        default=None,
+        description="Retrieval timestamp for the local market-data snapshot",
+    )
+    market_data_status: Optional[str] = Field(
+        default=None,
+        description="Market-data snapshot status: fresh, stale, or unavailable",
+    )
+    period_end_prices_retrieved_at: Optional[str] = Field(
+        default=None,
+        description="Retrieval timestamp for locally stored SEC-period-end prices",
+    )
+    period_end_prices_status: Optional[str] = Field(
+        default=None,
+        description="Historical period-end price status: fresh, stale, or unavailable",
+    )
 
 class FilingSectionItem(BaseModel):
     """Section bookmark with identifier and human-readable description."""

@@ -27,6 +27,8 @@ const formatNumber = (val?: number | null, decimals = 2) => {
   return val.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 };
 
+const formatPerShare = (val?: number | null) => val == null ? '—' : `$${formatNumber(val)}`;
+
 const formatCurrencyCompact = (val?: number | null) => {
   if (val === null || val === undefined || isNaN(val)) return '—';
   if (Math.abs(val) >= 1e12) return `$${(val / 1e12).toFixed(2)}T`;
@@ -52,7 +54,7 @@ interface ColumnDef {
   filterType: 'text' | 'numeric' | 'multi';
   isPercent?: boolean;
   format: (item: StockItem) => string;
-  rawValue: (item: StockItem) => number | string;
+  rawValue: (item: StockItem) => number | string | null | undefined;
   colorClass?: (item: StockItem) => string;
   tooltip?: string;
   hidden?: boolean;
@@ -63,24 +65,26 @@ const COLUMNS: ColumnDef[] = [
   { key: 'ticker', label: 'SYM', align: 'left', minWidth: 50, defaultWidth: 64, filterType: 'text', format: (i) => i.ticker, rawValue: (i) => i.ticker, colorClass: () => 'text-terminal-cyan font-bold tracking-wider' },
   { key: 'company_name', label: 'COMPANY', align: 'left', minWidth: 100, defaultWidth: 170, filterType: 'text', format: (i) => i.company_name, rawValue: (i) => i.company_name },
   { key: 'sector', label: 'SECTOR', align: 'left', minWidth: 70, defaultWidth: 120, filterType: 'multi', format: (i) => i.sector || '—', rawValue: (i) => i.sector || '' },
-  { key: 'price', label: 'PRICE', align: 'right', minWidth: 55, defaultWidth: 68, filterType: 'numeric', format: (i) => `$${formatNumber(i.price)}`, rawValue: (i) => i.price },
+  { key: 'price', label: 'PRICE', align: 'right', minWidth: 55, defaultWidth: 68, filterType: 'numeric', format: (i) => formatPerShare(i.price), rawValue: (i) => i.price },
+  { key: 'market_data_retrieved_at', label: 'MD DATE', shortLabel: 'MD DATE', align: 'center', minWidth: 72, defaultWidth: 84, filterType: 'text', format: (i) => i.market_data_retrieved_at?.slice(0, 10) || '—', rawValue: (i) => i.market_data_retrieved_at || '', colorClass: (i) => i.market_data_status === 'stale' ? 'text-terminal-amber' : i.market_data_status === 'unavailable' ? 'text-terminal-red/70' : 'text-terminal-muted', tooltip: 'Local yfinance data retrieval date. It is not necessarily the exchange quote timestamp.' },
   { key: 'market_cap', label: 'MKT CAP', align: 'right', minWidth: 65, defaultWidth: 82, filterType: 'numeric', format: (i) => formatCurrencyCompact(i.market_cap), rawValue: (i) => i.market_cap },
   { key: 'mc_to_fcff_ttm', label: 'MC/FCFF', align: 'right', minWidth: 55, defaultWidth: 70, filterType: 'numeric', format: (i) => i.mc_to_fcff_ttm != null ? `${i.mc_to_fcff_ttm.toFixed(1)}x` : '—', rawValue: (i) => i.mc_to_fcff_ttm ?? 9999, colorClass: () => 'text-amber-300 font-semibold', tooltip: 'Market Cap / TTM FCFF (Years to Payback)' },
   { key: 'enterprise_value', label: 'EV', align: 'right', minWidth: 65, defaultWidth: 82, filterType: 'numeric', format: (i) => formatCurrencyCompact(i.enterprise_value), rawValue: (i) => i.enterprise_value },
   { key: 'ebit', label: 'EBIT', align: 'right', minWidth: 65, defaultWidth: 82, filterType: 'numeric', format: (i) => formatCurrencyCompact(i.ebit), rawValue: (i) => i.ebit },
   { key: 'earnings_yield', label: 'EY (EBIT/EV)', align: 'right', minWidth: 55, defaultWidth: 80, filterType: 'numeric', isPercent: true, format: (i) => formatPercent(i.earnings_yield), rawValue: (i) => i.earnings_yield, colorClass: () => 'text-terminal-green font-semibold', tooltip: 'Earnings Yield = EBIT / Enterprise Value' },
   { key: 'return_on_capital', label: 'ROC', align: 'right', minWidth: 55, defaultWidth: 70, filterType: 'numeric', isPercent: true, format: (i) => formatPercent(i.return_on_capital), rawValue: (i) => i.return_on_capital, colorClass: () => 'text-terminal-cyan font-semibold', tooltip: 'Return on Capital = EBIT / Tangible Capital Employed' },
-  { key: 'reproduction_value_per_share', label: 'REP/SH', align: 'right', minWidth: 50, defaultWidth: 68, filterType: 'numeric', format: (i) => `$${formatNumber(i.reproduction_value_per_share)}`, rawValue: (i) => i.reproduction_value_per_share ?? 0 },
-  { key: 'epv_per_share', label: 'EPV/SH', align: 'right', minWidth: 50, defaultWidth: 68, filterType: 'numeric', format: (i) => `$${formatNumber(i.epv_per_share)}`, rawValue: (i) => i.epv_per_share ?? 0 },
-  { key: 'epv_margin_of_safety', label: 'EPV MOS', align: 'right', minWidth: 55, defaultWidth: 72, filterType: 'numeric', isPercent: true, format: (i) => formatPercent(i.epv_margin_of_safety), rawValue: (i) => i.epv_margin_of_safety ?? 0, tooltip: 'EPV Margin of Safety = (EPV/Share - Price) / EPV/Share. GREEN means undervalued, RED means overvalued.' },
+  { key: 'reproduction_value_per_share', label: 'REP/SH', align: 'right', minWidth: 50, defaultWidth: 68, filterType: 'numeric', format: (i) => formatPerShare(i.reproduction_value_per_share), rawValue: (i) => i.reproduction_value_per_share },
+  { key: 'epv_per_share', label: 'EPV/SH', align: 'right', minWidth: 50, defaultWidth: 68, filterType: 'numeric', format: (i) => formatPerShare(i.epv_per_share), rawValue: (i) => i.epv_per_share },
+  { key: 'epv_margin_of_safety', label: 'EPV MOS', align: 'right', minWidth: 55, defaultWidth: 72, filterType: 'numeric', isPercent: true, format: (i) => formatPercent(i.epv_margin_of_safety), rawValue: (i) => i.epv_margin_of_safety, tooltip: 'EPV Margin of Safety = (EPV/Share - Price) / EPV/Share. GREEN means undervalued, RED means overvalued.' },
   { key: 'traffic_light', label: 'SOLV', shortLabel: 'SOLV', align: 'center', minWidth: 50, defaultWidth: 62, filterType: 'multi', format: (i) => i.traffic_light, rawValue: (i) => i.traffic_light === 'GREEN' ? 0 : i.traffic_light === 'YELLOW' ? 1 : 2, tooltip: 'Solvency Traffic Light: GREEN = strong (Quick Ratio >= 1, D/E <= 1), YELLOW = moderate, RED = weak / high leverage' },
 ];
 
 const PAGE_SIZES = [50, 100, 250, 500, 1000];
 
-const matchesNumericFilter = (rawVal: number | string, query: string, isPercent?: boolean): boolean => {
+const matchesNumericFilter = (rawVal: number | string | null | undefined, query: string, isPercent?: boolean): boolean => {
   const q = query.trim();
   if (!q) return true;
+  if (rawVal == null) return false;
   const num = typeof rawVal === 'number' ? (isPercent ? rawVal * 100 : rawVal) : parseFloat(String(rawVal));
   if (isNaN(num)) return false;
 
@@ -271,6 +275,9 @@ export const ScreenerTable: React.FC<ScreenerTableProps> = ({
         const sorted = [...filtered].sort((a, b) => {
           const aVal = col.rawValue(a);
           const bVal = col.rawValue(b);
+          if (aVal == null || bVal == null) {
+            return aVal == null ? (bVal == null ? 0 : 1) : -1;
+          }
           if (typeof aVal === 'number' && typeof bVal === 'number') {
             return localSort.dir === 'asc' ? aVal - bVal : bVal - aVal;
           }
@@ -574,6 +581,9 @@ export const ScreenerTable: React.FC<ScreenerTableProps> = ({
                       <td
                         key={col.key}
                         className={`${cellClass} ${col.colorClass?.(row) || ''} ${col.key === 'rank' ? 'text-terminal-muted text-[10px] text-center' : ''}`}
+                        title={col.key === 'market_data_retrieved_at'
+                          ? `${row.market_data_status || 'unknown'}; retrieved ${row.market_data_retrieved_at || 'date unavailable'}`
+                          : undefined}
                         style={{ textAlign: col.align as any }}
                       >
                         {col.format(row)}
