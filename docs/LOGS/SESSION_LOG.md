@@ -2198,3 +2198,48 @@
 
 ### Immediate Next Step
 - Push/deploy the Alpha commit, upload the validated `output/company_data.csv` to the GCS bucket root, verify `/health/storage` and `/api/screener/results`, then hard-refresh the web app.
+
+---
+
+## Session 21 - Diagnose Blank Screener Market-Data Cells
+- **Date**: 2026-12-13
+- **Goal**: Diagnose the user's report that `PRICE` and `MD DATE` display as dashes after the Cloud Run update and CSV upload.
+
+### Findings & Actions
+1. **Live API evidence**:
+   - User reports the Alpha commit is pushed, Cloud Run updated, and the CSV uploaded.
+   - Live `/api/screener/results?limit=100&offset=0&sort_by=magic_formula_rank&sort_order=asc&min_market_cap=50000000` returned HTTP 200 from `source=cache`; all 100 returned rows had non-null `price`, `market_data_retrieved_at`, and `market_data_status=fresh`.
+   - The five-row live response also included populated price and retrieval date values.
+2. **UI label / remaining gap**:
+   - `MD DATE` means Market Data Date; the source tooltip describes it as the local yfinance retrieval date (not necessarily exact exchange quote time).
+   - The deployed JS bundle contains the MD DATE rendering code, and `App.tsx` passes API `data.items` directly to the table. No server/API evidence currently reproduces the dashes. User-side hard refresh/sync or inspection of the browser's actual API response is needed to locate the client-state discrepancy.
+3. **Additional data quality observation**:
+   - The NVR price difference was from the user's separate test copy used to check Cloud Run upload propagation, not a defect in the production CSV. No production NVR data issue was identified.
+4. **Status**:
+   - No code change or deployment was made for the display symptom. Plan updated to reflect completed deployment/upload and pending browser verification.
+
+### Files Touched
+- `docs/PLAN.md`
+- `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- No further action is required for this display issue; the user confirmed that repeated hard refreshes resolved it.
+
+---
+
+## Session 22 - Confirm Screener Display Resolved
+- **Date**: 2026-12-13
+- **Goal**: Close the blank `PRICE` / `MD DATE` display investigation after user verification.
+
+### Findings & Actions
+1. User confirmed that a few hard refreshes resolved the blank values. The previous live API checks already showed populated price and market-data retrieval-date fields, so no application code change was needed.
+2. The different NVR price was from a separate test copy used to measure GCloud upload propagation, not the uploaded production data. Removed the earlier warning from the handoff.
+3. Updated the roadmap to mark screener display verification complete.
+4. No application tests were rerun because this is a documentation-only clarification; `git diff --check` was run before commit.
+
+### Files Touched
+- `docs/PLAN.md`
+- `docs/LOGS/SESSION_LOG.md`
+
+### Immediate Next Step
+- Resume the normal workflow when the next data refresh or application change is needed.
