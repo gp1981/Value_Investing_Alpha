@@ -97,7 +97,7 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
   });
 
   return (
-    <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden bg-terminal-bg text-xs">
+    <div className="flex-1 h-full min-h-0 flex flex-col lg:flex-row overflow-hidden bg-terminal-bg text-xs">
       {/* Left Sidebar: Curated Value Superinvestors */}
       <div className="w-full lg:w-72 border-b lg:border-b-0 lg:border-r border-terminal-border bg-terminal-panel flex flex-col min-h-0 max-h-60 lg:max-h-none lg:h-full shrink-0">
         <div className="p-2.5 border-b border-terminal-border bg-terminal-card flex items-center justify-between gap-2 shrink-0">
@@ -143,7 +143,7 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
       </div>
 
       {/* Main Content: 13F Holdings Table */}
-      <div className="flex-1 min-h-0 scroll-visible-y p-3 space-y-3">
+      <div className="flex-1 h-full min-h-0 scroll-visible-y p-3 space-y-3">
         <div className="px-3 py-1.5 rounded bg-terminal-card/70 border border-terminal-border text-[10.5px] text-terminal-muted">
           <span className="text-terminal-cyan font-bold">13F TRACKER:</span> Inspect latest quarterly US equity holdings &amp; QoQ changes of renowned value managers. Select a manager on the left; click any row with a ticker to open its full terminal analysis.
         </div>

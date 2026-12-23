@@ -346,7 +346,7 @@ export const App: React.FC = () => {
               />
 
               {/* 3. Main Content Area */}
-              <main className="flex-1 flex overflow-hidden relative">
+              <main className="flex-1 flex min-h-0 overflow-hidden relative">
                 <ScreenerTable
                   items={items}
                   selectedTicker={activeTicker}
@@ -389,7 +389,7 @@ export const App: React.FC = () => {
               </main>
             </>
           ) : activeView === 'SUPERINVESTORS' ? (
-            <main className="flex-1 flex overflow-hidden relative">
+            <main className="flex-1 flex min-h-0 overflow-hidden relative">
               <SuperinvestorsView onSelectTicker={handleSelectTicker} />
               {activeTicker && (
                 <CompanyDrawer
@@ -403,7 +403,7 @@ export const App: React.FC = () => {
               )}
             </main>
           ) : (
-            <main className="flex-1 flex overflow-hidden relative">
+            <main className="flex-1 flex min-h-0 overflow-hidden relative">
               <MethodologyView />
             </main>
           )}
