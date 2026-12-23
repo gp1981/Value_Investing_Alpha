@@ -143,13 +143,13 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
       </div>
 
       {/* Main Content: 13F Holdings Table */}
-      <div className="flex-1 h-full min-h-0 scroll-visible-y p-3 space-y-3">
-        <div className="px-3 py-1.5 rounded bg-terminal-card/70 border border-terminal-border text-[10.5px] text-terminal-muted">
+      <div className="flex-1 h-full min-h-0 flex flex-col overflow-hidden p-3 space-y-3">
+        <div className="shrink-0 px-3 py-1.5 rounded bg-terminal-card/70 border border-terminal-border text-[10.5px] text-terminal-muted">
           <span className="text-terminal-cyan font-bold">13F TRACKER:</span> Inspect latest quarterly US equity holdings &amp; QoQ changes of renowned value managers. Select a manager on the left; click any row with a ticker to open its full terminal analysis.
         </div>
 
         {/* Cross-Superinvestor Stock Search */}
-        <div className="bg-terminal-card border border-terminal-border rounded p-2.5 space-y-2">
+        <div className="shrink-0 bg-terminal-card border border-terminal-border rounded p-2.5 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[220px]">
               <Search className="w-3.5 h-3.5 text-terminal-muted absolute left-2 top-1/2 -translate-y-1/2" />
@@ -234,7 +234,7 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
           )}
         </div>
         {activeProfile?.note && (
-          <div className="px-3 py-1.5 rounded bg-amber-950/30 border border-amber-700/40 text-amber-300 text-[11px]">
+          <div className="shrink-0 px-3 py-1.5 rounded bg-amber-950/30 border border-amber-700/40 text-amber-300 text-[11px]">
             <strong>Note:</strong> {activeProfile.note}
           </div>
         )}
@@ -251,7 +251,7 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
         ) : portfolio ? (
           <>
             {/* Summary Banner */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-terminal-card p-3 rounded border border-terminal-border">
+            <div className="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 bg-terminal-card p-3 rounded border border-terminal-border">
               <div>
                 <div className="text-[10px] text-terminal-muted">MANAGER // FUND</div>
                 <div className="font-bold text-terminal-green truncate">{portfolio.manager}</div>
@@ -293,15 +293,15 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
 
             {/* Holdings Table */}
             {portfolio.price_estimation_methodology && (
-              <div className="px-3 py-1.5 rounded bg-terminal-panel border border-terminal-border/80 text-[10.5px] text-terminal-muted">
+              <div className="shrink-0 px-3 py-1.5 rounded bg-terminal-panel border border-terminal-border/80 text-[10.5px] text-terminal-muted">
                 <span className="text-amber-300 font-bold">ESTIMATED PRICE METHODOLOGY: </span>
                 {portfolio.price_estimation_methodology}
               </div>
             )}
-            <div className="border border-terminal-border rounded bg-terminal-card overflow-hidden">
-              <div className="overflow-x-auto">
+            <div className="flex-1 min-h-0 border border-terminal-border rounded bg-terminal-card flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-auto">
                 <table className="w-full text-[11px] tabular-numbers border-collapse">
-                  <thead>
+                  <thead className="sticky top-0 z-20 bg-terminal-bg">
                     <tr className="bg-terminal-bg border-b border-terminal-border text-terminal-muted">
                       <th className="py-1.5 px-2.5 text-left">#</th>
                       <th className="py-1.5 px-2.5 text-left">TICKER</th>
