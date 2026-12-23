@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { X, Lock, Mail, User, AlertCircle } from 'lucide-react';
+import { X, Lock, Mail, User, AlertCircle, Clock } from 'lucide-react';
 import {
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  signOut,
   updateProfile,
 } from 'firebase/auth';
 import { auth, googleProvider, isFirebaseConfigured } from '../firebase';
@@ -20,9 +21,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [approvalNotice, setApprovalNotice] = useState<{ status: 'pending' | 'denied'; message: string } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   if (!isOpen) return null;
+
+  const parseAuthError = (data: any, fallback: string) => {
+    const detail = data?.detail;
+    if (detail && typeof detail === 'object') {
+      return {
+        status: detail.status as string | undefined,
+        message: String(detail.message || fallback),
+      };
+    }
+    return { status: undefined, message: String(detail || fallback) };
+  };
 
   const exchangeFirebaseToken = async (idToken: string) => {
     const res = await fetch('/api/auth/firebase', {
@@ -30,10 +43,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id_token: idToken }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.detail || 'Firebase authentication failed');
+      const parsed = parseAuthError(data, 'Firebase authentication failed');
+      if (res.status === 403 && (parsed.status === 'pending' || parsed.status === 'denied')) {
+        if (auth) {
+          await signOut(auth).catch(() => {});
+        }
+        setApprovalNotice({ status: parsed.status, message: parsed.message });
+        return;
+      }
+      throw new Error(parsed.message);
     }
+    setApprovalNotice(null);
     onAuthSuccess(data.access_token, data.user);
     onClose();
   };
@@ -41,6 +63,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setApprovalNotice(null);
     setIsLoading(true);
 
     try {
@@ -72,11 +95,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
         body: JSON.stringify(body),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.detail || 'Authentication failed');
+        const parsed = parseAuthError(data, 'Authentication failed');
+        if (res.status === 403 && (parsed.status === 'pending' || parsed.status === 'denied')) {
+          setApprovalNotice({ status: parsed.status, message: parsed.message });
+          return;
+        }
+        throw new Error(parsed.message);
       }
 
+      setApprovalNotice(null);
       onAuthSuccess(data.access_token, data.user);
       onClose();
     } catch (err: any) {
@@ -98,6 +127,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
       return;
     }
     setError(null);
+    setApprovalNotice(null);
     setIsLoading(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
@@ -111,7 +141,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
   };
 
   return (
-    <div className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center z-50 p-4 font-mono select-none">
+    <div className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center z-50 p-4 select-none">
       <div className="w-full max-w-sm bg-terminal-panel border border-terminal-border rounded shadow-2xl overflow-hidden text-xs">
         {/* Header */}
         <div className="border-b border-terminal-border bg-terminal-card p-3 flex items-center justify-between">
@@ -128,6 +158,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onAuthSuc
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-4 space-y-3">
+          {approvalNotice && (
+            <div
+              className={`flex items-start gap-2 p-2.5 rounded border text-[11px] leading-snug ${
+                approvalNotice.status === 'pending'
+                  ? 'bg-amber-950/40 border-amber-600/50 text-amber-200'
+                  : 'bg-red-950/40 border-red-800/50 text-terminal-red'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold uppercase tracking-wide mb-0.5">
+                  {approvalNotice.status === 'pending'
+                    ? 'Pending Admin Approval'
+                    : 'Access Denied'}
+                </div>
+                <div>{approvalNotice.message}</div>
+              </div>
+            </div>
+          )}
+
           {error && (
             <div className="flex items-center gap-2 bg-red-950/40 border border-red-800/50 p-2 rounded text-terminal-red text-[11px]">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />

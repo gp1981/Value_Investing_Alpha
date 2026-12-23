@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Users, ExternalLink, TrendingUp, ArrowUpRight, ArrowDownRight, Sparkles, Search, X } from 'lucide-react';
 import { SuperinvestorProfile, SuperinvestorPortfolioResponse, SuperinvestorStockSearchResponse } from '../types';
+import { authFetch } from '../utils/authFetch';
 
 interface SuperinvestorsViewProps {
   onSelectTicker: (ticker: string) => void;
@@ -32,7 +33,7 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
     }
     setIsCrossSearching(true);
     try {
-      const res = await fetch(`/api/superinvestors/stock-search?q=${encodeURIComponent(q)}`);
+      const res = await authFetch(`/api/superinvestors/stock-search?q=${encodeURIComponent(q)}`);
       if (res.ok) {
         const d: SuperinvestorStockSearchResponse = await res.json();
         setCrossResults(d);
@@ -49,7 +50,7 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
   };
 
   useEffect(() => {
-    fetch('/api/superinvestors/list')
+    authFetch('/api/superinvestors/list')
       .then((r) => r.json())
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
@@ -63,7 +64,7 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
     if (!selectedCik) return;
     setIsLoading(true);
     setError(null);
-    fetch(`/api/superinvestors/${selectedCik}`)
+    authFetch(`/api/superinvestors/${selectedCik}`)
       .then(async (res) => {
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
@@ -96,14 +97,19 @@ export const SuperinvestorsView: React.FC<SuperinvestorsViewProps> = ({ onSelect
   });
 
   return (
-    <div className="flex-1 flex flex-col lg:flex-row overflow-hidden bg-terminal-bg font-mono text-xs">
+    <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden bg-terminal-bg text-xs">
       {/* Left Sidebar: Curated Value Superinvestors */}
-      <div className="w-full lg:w-72 border-b lg:border-b-0 lg:border-r border-terminal-border bg-terminal-panel overflow-y-auto shrink-0">
-        <div className="p-2.5 border-b border-terminal-border bg-terminal-card flex items-center gap-2">
-          <Users className="w-3.5 h-3.5 text-terminal-green" />
-          <span className="font-bold text-terminal-text tracking-wider">VALUE SUPERINVESTORS (13F)</span>
+      <div className="w-full lg:w-72 border-b lg:border-b-0 lg:border-r border-terminal-border bg-terminal-panel flex flex-col min-h-0 max-h-60 lg:max-h-none lg:h-full shrink-0">
+        <div className="p-2.5 border-b border-terminal-border bg-terminal-card flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Users className="w-3.5 h-3.5 text-terminal-green shrink-0" />
+            <span className="font-bold text-terminal-text tracking-wide truncate">VALUE SUPERINVESTORS (13F)</span>
+          </div>
+          <span className="text-[10px] font-mono text-terminal-muted tabular-numbers shrink-0">
+            {visibleInvestors.length}
+          </span>
         </div>
-        <div className="divide-y divide-terminal-border/40">
+        <div className="flex-1 min-h-0 scroll-visible-y divide-y divide-terminal-border/40">
           {visibleInvestors.length === 0 ? (
             <div className="p-3 text-center text-terminal-muted text-[11px]">
               No tracked superinvestors hold &quot;{crossResults?.query}&quot;.

@@ -3,6 +3,7 @@ from typing import Optional, List
 import os
 import io
 import json
+import logging
 import math
 import re
 import pandas as pd
@@ -14,15 +15,19 @@ from src.engine.screener import Screener, is_financial_or_invalid
 from src.engine.integrator import DataIntegrator
 from src.utils.excel_exporter import ExcelExporter
 
-from src.utils.storage import get_company_data_csv
+from src.api.routes.auth import require_data_user
+from src.utils.storage import get_company_data_csv, read_company_data_csv
 
-router = APIRouter(prefix="/api/screener", tags=["Screener"])
+logger = logging.getLogger(__name__)
+router = APIRouter(
+    prefix="/api/screener",
+    tags=["Screener"],
+    dependencies=[Depends(require_data_user)],
+)
 
 def get_cache_file() -> str:
     """Find the best available company_data.csv cache file."""
     return get_company_data_csv()
-
-CACHE_FILE = get_cache_file()
 
 def _df_row_to_stock_item(row: dict, rank: int) -> ScreenerStockItem:
     """Helper to convert a dataframe dictionary row into a ScreenerStockItem."""
@@ -377,16 +382,21 @@ def _get_filtered_screener_data(
     data = []
     
     cache_path = get_cache_file()
-    if os.path.exists(cache_path):
-        try:
-            df = pd.read_csv(cache_path)
-            data = df.to_dict(orient="records")
-        except Exception:
-            data = []
+    data, read_err, csv_meta = read_company_data_csv(cache_path)
+    if read_err:
+        logger.warning("Screener CSV warning (%s): %s", cache_path, read_err)
 
     if not data:
         source = "sample"
+        logger.warning(
+            "Screener falling back to %d built-in sample stocks because no valid rows loaded from '%s' (err=%s).",
+            len(_get_fallback_sample_data()),
+            cache_path,
+            read_err,
+        )
         data = _get_fallback_sample_data()
+    elif csv_meta.get("using_last_known_good"):
+        source = "cache"
 
     # Normalize column names from CSV
     data = [_normalize_csv_row(row) for row in data]
@@ -644,7 +654,7 @@ def run_screener(
             save_benchmark=False
         )
     except Exception as e:
-        # Fallback to sample data if network or provider fails
+        logger.error("Live screener run failed, falling back to sample data: %s", e)
         results = _get_fallback_sample_data()
 
     # Format output items

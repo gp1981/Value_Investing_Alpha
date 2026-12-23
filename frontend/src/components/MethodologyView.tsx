@@ -136,7 +136,7 @@ const FORMULAS = [
 
 export const MethodologyView: React.FC = () => {
   return (
-    <div className="flex-1 overflow-y-auto bg-terminal-bg p-4 font-mono text-xs space-y-4">
+    <div className="flex-1 overflow-y-auto bg-terminal-bg p-4 text-xs space-y-4">
       <div className="bg-terminal-card border border-terminal-border rounded p-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Calculator className="w-4 h-4 text-terminal-green" />

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Optional, Tuple
 from datetime import date, timedelta
@@ -6,6 +6,7 @@ import pandas as pd
 import yfinance as yf
 import edgar
 
+from src.api.routes.auth import require_data_user
 from src.api.schemas.superinvestors import (
     SuperinvestorProfile,
     SuperinvestorHolding,
@@ -14,7 +15,11 @@ from src.api.schemas.superinvestors import (
     SuperinvestorStockSearchResponse,
 )
 
-router = APIRouter(prefix="/api/superinvestors", tags=["Superinvestors (13F)"])
+router = APIRouter(
+    prefix="/api/superinvestors",
+    tags=["Superinvestors (13F)"],
+    dependencies=[Depends(require_data_user)],
+)
 
 _superinvestor_cache: Dict[str, SuperinvestorPortfolioResponse] = {}
 _quarter_price_cache: Dict[Tuple[str, str], Tuple[Optional[float], Optional[float]]] = {}

@@ -7,6 +7,7 @@ import { AuthModal } from './components/AuthModal';
 import { SuperinvestorsView } from './components/SuperinvestorsView';
 import { MethodologyView } from './components/MethodologyView';
 import { StockItem, ScreenerResponse } from './types';
+import { authFetch } from './utils/authFetch';
 
 export const App: React.FC = () => {
   const [items, setItems] = useState<StockItem[]>([]);
@@ -152,12 +153,12 @@ export const App: React.FC = () => {
         params.append('col_filters', cfParam);
       }
 
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
+      const res = await authFetch(`/api/screener/results?${params.toString()}`);
+      if (res.status === 401) {
+        handleLogout();
+        setIsAuthModalOpen(true);
+        return;
       }
-
-      const res = await fetch(`/api/screener/results?${params.toString()}`, { headers });
       if (!res.ok) {
         throw new Error(`HTTP error! status: ${res.status}`);
       }
@@ -216,12 +217,40 @@ export const App: React.FC = () => {
     return params.toString();
   };
 
+  const downloadExport = async (path: string, fallbackFilename: string) => {
+    try {
+      const res = await authFetch(path);
+      if (res.status === 401) {
+        handleLogout();
+        setIsAuthModalOpen(true);
+        return;
+      }
+      if (!res.ok) {
+        throw new Error(`Export failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const cd = res.headers.get('Content-Disposition') || '';
+      const match = cd.match(/filename="?([^";]+)"?/i);
+      const filename = match ? match[1] : fallbackFilename;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Export download failed:', err);
+    }
+  };
+
   const handleExportCSV = () => {
-    window.open(`/api/screener/export/csv?${getExportParams()}`, '_blank');
+    downloadExport(`/api/screener/export/csv?${getExportParams()}`, 'value_investing_screener.csv');
   };
 
   const handleExportExcel = () => {
-    window.open(`/api/screener/export/excel?${getExportParams()}`, '_blank');
+    downloadExport(`/api/screener/export/excel?${getExportParams()}`, 'value_investing_screener.xlsx');
   };
 
   return (
@@ -239,7 +268,7 @@ export const App: React.FC = () => {
 
       {/* Top-Level Mode Switcher & Main Content (Gated Behind Authentication) */}
       {!user || !token ? (
-        <main className="flex-1 flex items-center justify-center p-6 bg-terminal-bg font-mono">
+        <main className="flex-1 flex items-center justify-center p-6 bg-terminal-bg">
           <div className="max-w-md w-full bg-terminal-panel border border-terminal-border rounded p-6 text-center space-y-4 shadow-2xl">
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-terminal-green/10 border border-terminal-green/30 text-terminal-green text-[11px] font-bold tracking-wider uppercase">
               AUTHENTICATION REQUIRED
@@ -269,7 +298,7 @@ export const App: React.FC = () => {
         </main>
       ) : (
         <>
-          <div className="flex items-center gap-1 px-3 pt-1 bg-terminal-panel border-b border-terminal-border font-mono text-[11px]">
+          <div className="flex items-center gap-1 px-3 pt-1 bg-terminal-panel border-b border-terminal-border text-[11px]">
             <button
               onClick={() => setActiveView('SCREENER')}
               className={`px-3 py-1 rounded-t font-bold transition-colors ${

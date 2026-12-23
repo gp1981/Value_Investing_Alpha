@@ -535,3 +535,164 @@ def test_derived_fcff_and_ttm_statement_builders():
         assert avg_row.values[p] == 100.0
     for p in many_periods[4:]:
         assert avg_row.values[p] is None
+
+
+def test_csv_loader_handles_semicolon_cp1252_and_overwrites(tmp_path, monkeypatch):
+    """Issue #22: resilient parsing for Excel cp1252/semicolon CSVs and immediate reload on overwrite."""
+    from src.api.routes import screener, health
+    from src.utils.storage import clear_company_data_cache
+
+    clear_company_data_cache()
+    cache_path = tmp_path / "company_data.csv"
+    content_v1 = (
+        "Ticker;Company Name;Market Cap MUSD;Earnings Yield (%);Return On Capital (%);SIC\n"
+        "ALPHA;Alpha Café Corp;1,200;11.5;22.0;3571\n"
+        "BETA;Beta Industries;900;9.2;18.4;3674\n"
+    )
+    cache_path.write_bytes(content_v1.encode("cp1252"))
+    monkeypatch.setattr(screener, "get_cache_file", lambda: str(cache_path))
+    monkeypatch.setattr(health, "get_cache_file", lambda: str(cache_path))
+
+    r1 = client.get("/api/screener/results?limit=10&min_market_cap=0")
+    assert r1.status_code == 200
+    d1 = r1.json()
+    assert d1["source"] == "cache"
+    assert d1["total_count"] == 2
+    assert {it["ticker"] for it in d1["items"]} == {"ALPHA", "BETA"}
+
+    h1 = client.get("/health/storage").json()
+    assert h1["valid_tickers_count"] == 2
+    assert h1["csv_delimiter"] == ";"
+    assert h1["load_error"] is None
+
+    # Overwrite with a new weekly snapshot containing 3 companies
+    content_v2 = (
+        "Ticker,Company Name,Market Cap MUSD,Earnings Yield (%),Return On Capital (%),SIC\n"
+        "ONE,One Corp,500,10.0,20.0,3571\n"
+        "TWO,Two Corp,600,12.0,21.0,3571\n"
+        "THREE,Three Corp,700,14.0,25.0,3571\n"
+    )
+    cache_path.write_text(content_v2, encoding="utf-8-sig")
+    r2 = client.get("/api/screener/results?limit=10&min_market_cap=0")
+    assert r2.status_code == 200
+    d2 = r2.json()
+    assert d2["source"] == "cache"
+    assert d2["total_count"] == 3
+    assert {it["ticker"] for it in d2["items"]} == {"ONE", "TWO", "THREE"}
+
+    # Simulate empty mid-upload overwrite -> keep last-known-good instead of falling back to 4 sample stocks
+    cache_path.write_bytes(b"")
+    r3 = client.get("/api/screener/results?limit=10&min_market_cap=0")
+    assert r3.status_code == 200
+    d3 = r3.json()
+    assert d3["source"] == "cache"
+    assert d3["total_count"] == 3
+    h3 = client.get("/health/storage").json()
+    assert h3["using_last_known_good"] is True
+    assert h3["load_error"] is not None
+
+
+def test_firebase_admin_approval_gate(monkeypatch):
+    """Issue #20: unapproved Firebase users get 403 with no JWT; approved/admin users succeed."""
+    import sys
+    import types
+
+    fake_admin = types.ModuleType("firebase_admin")
+    fake_admin._apps = [object()]
+    fake_auth = types.ModuleType("firebase_admin.auth")
+
+    def fake_verify(token):
+        if token == "tok-pending":
+            return {"uid": "uid-pending", "email": "newbie@example.com", "name": "New User"}
+        if token == "tok-approved":
+            return {"uid": "uid-approved", "email": "approved@example.com", "name": "Approved User"}
+        if token == "tok-admin":
+            return {"uid": "uid-admin", "email": "owner@example.com", "name": "Owner"}
+        raise ValueError("Invalid token")
+
+    fake_auth.verify_id_token = fake_verify
+    fake_admin.auth = fake_auth
+    monkeypatch.setitem(sys.modules, "firebase_admin", fake_admin)
+    monkeypatch.setitem(sys.modules, "firebase_admin.auth", fake_auth)
+    monkeypatch.setenv("REQUIRE_ADMIN_APPROVAL", "true")
+    monkeypatch.setenv("ADMIN_EMAILS", "owner@example.com")
+    monkeypatch.setenv("APPROVED_EMAILS", "approved@example.com")
+    monkeypatch.setenv("USE_FIRESTORE_APPROVAL", "false")
+
+    # Pending user must be rejected with 403 and NO JWT
+    r_pending = client.post("/api/auth/firebase", json={"id_token": "tok-pending"})
+    assert r_pending.status_code == 403
+    assert r_pending.json()["detail"]["status"] == "pending"
+    assert "access_token" not in r_pending.json()
+
+    # Approved user succeeds
+    r_approved = client.post("/api/auth/firebase", json={"id_token": "tok-approved"})
+    assert r_approved.status_code == 200
+    approved_token = r_approved.json()["access_token"]
+    assert r_approved.json()["user"]["status"] == "approved"
+    assert r_approved.json()["user"]["is_admin"] is False
+
+    # Non-admin cannot access admin endpoints
+    r_forbidden = client.get("/api/auth/admin/users", headers={"Authorization": f"Bearer {approved_token}"})
+    assert r_forbidden.status_code == 403
+
+    # Admin succeeds and can list users
+    r_admin = client.post("/api/auth/firebase", json={"id_token": "tok-admin"})
+    assert r_admin.status_code == 200
+    admin_token = r_admin.json()["access_token"]
+    assert r_admin.json()["user"]["is_admin"] is True
+    assert r_admin.json()["user"]["tier"] == "PRO"
+    r_list = client.get("/api/auth/admin/users", headers={"Authorization": f"Bearer {admin_token}"})
+    assert r_list.status_code == 200
+
+
+def test_require_auth_for_data_blocks_unauthenticated(monkeypatch):
+    """Issue #20: REQUIRE_AUTH_FOR_DATA=true locks screener, company, and superinvestor routes."""
+    monkeypatch.setenv("REQUIRE_AUTH_FOR_DATA", "true")
+    assert client.get("/api/screener/results?limit=5").status_code == 401
+    assert client.get("/api/company/AAPL").status_code == 401
+    assert client.get("/api/superinvestors/list").status_code == 401
+
+    login = client.post("/api/auth/login", json={
+        "email": "analyst@example.com",
+        "password": "valuealpha2026",
+    })
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+    r_ok = client.get("/api/superinvestors/list", headers={"Authorization": f"Bearer {token}"})
+    assert r_ok.status_code == 200
+
+
+def test_local_register_locked_when_approval_required(monkeypatch):
+    """Issue #20: when REQUIRE_ADMIN_APPROVAL=true, local signup stays locked until admin approval."""
+    monkeypatch.setenv("REQUIRE_ADMIN_APPROVAL", "true")
+    monkeypatch.setenv("ADMIN_EMAILS", "analyst@example.com")
+    monkeypatch.delenv("APPROVED_EMAILS", raising=False)
+
+    email = f"pending_{int(datetime.now().timestamp() * 1000)}@example.com"
+    r_reg = client.post("/api/auth/register", json={
+        "email": email,
+        "password": "securepassword123",
+        "full_name": "Pending Analyst",
+    })
+    assert r_reg.status_code == 403
+    assert r_reg.json()["detail"]["status"] == "pending"
+
+    r_login_locked = client.post("/api/auth/login", json={"email": email, "password": "securepassword123"})
+    assert r_login_locked.status_code == 403
+
+    admin_login = client.post("/api/auth/login", json={
+        "email": "analyst@example.com",
+        "password": "valuealpha2026",
+    })
+    admin_token = admin_login.json()["access_token"]
+    r_approve = client.post(
+        "/api/auth/admin/approval",
+        json={"target": email, "status": "approved", "tier": "FREE"},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert r_approve.status_code == 200
+
+    r_login_ok = client.post("/api/auth/login", json={"email": email, "password": "securepassword123"})
+    assert r_login_ok.status_code == 200
+    assert "access_token" in r_login_ok.json()

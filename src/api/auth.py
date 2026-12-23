@@ -67,7 +67,14 @@ def get_user_by_email(email: str) -> Optional[dict]:
     users = _load_users()
     return users.get(email.lower().strip())
 
-def register_user(email: str, password: str, full_name: str = "") -> dict:
+def register_user(
+    email: str,
+    password: str,
+    full_name: str = "",
+    status: str = "approved",
+    tier: str = "FREE",
+    is_admin: bool = False,
+) -> dict:
     """Registers a new user."""
     clean_email = email.lower().strip()
     users = _load_users()
@@ -80,15 +87,43 @@ def register_user(email: str, password: str, full_name: str = "") -> dict:
         "full_name": full_name or clean_email.split("@")[0],
         "hashed_password": hashed_pw,
         "salt": salt,
-        "tier": "FREE",  # FREE or PRO
+        "tier": tier,  # FREE or PRO
+        "status": status,  # approved, pending, or denied
+        "is_admin": is_admin,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     users[clean_email] = user_record
     _save_users(users)
     return user_record
 
-# Seed demo user if no users exist
+
+def list_users() -> list[dict]:
+    """List local users with sensitive password fields stripped."""
+    users = _load_users()
+    return [
+        {k: v for k, v in u.items() if k not in ("hashed_password", "salt")}
+        for u in users.values()
+    ]
+
+
+def update_user_approval(email: str, status: str, tier: Optional[str] = None) -> dict:
+    """Update approval status (and optional tier) for a local user record."""
+    clean_email = email.lower().strip()
+    users = _load_users()
+    if clean_email not in users:
+        raise ValueError(f"User '{clean_email}' not found")
+    users[clean_email]["status"] = status
+    if tier:
+        users[clean_email]["tier"] = tier
+    users[clean_email]["updated_at"] = datetime.now(timezone.utc).isoformat()
+    _save_users(users)
+    return {k: v for k, v in users[clean_email].items() if k not in ("hashed_password", "salt")}
+
+
+# Seed demo user if no users exist (disable in production with DISABLE_DEMO_USER=true)
 def initialize_default_users():
+    if os.getenv("DISABLE_DEMO_USER", "").strip().lower() in ("1", "true", "yes", "on"):
+        return
     users = _load_users()
     if not users:
         register_user("analyst@example.com", "valuealpha2026", "Lead Analyst")

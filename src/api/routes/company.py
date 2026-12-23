@@ -50,7 +50,8 @@ from src.api.schemas.company import (
 )
 from src.engine.horizon_metrics import compute_company_horizon_metrics
 from src.api.deps import get_integrator, get_sec_provider
-from src.utils.storage import get_company_data_csv
+from src.api.routes.auth import require_data_user
+from src.utils.storage import get_company_data_csv, read_company_data_frame
 from src.engine.integrator import DataIntegrator
 from src.data.sec_provider import SECProvider
 from src.models.magic_formula import MagicFormulaModel
@@ -58,7 +59,11 @@ from src.models.greenwald import GreenwaldModel
 from src.models.dcf import DCFModel
 from src.models.safety import SafetyModel
 
-router = APIRouter(prefix="/api/company", tags=["Company Deep-Dive"])
+router = APIRouter(
+    prefix="/api/company",
+    tags=["Company Deep-Dive"],
+    dependencies=[Depends(require_data_user)],
+)
 
 # In-Memory caches to prevent redundant SEC downloads & parsing
 _company_cache: Dict[str, CompanyDetailResponse] = {}
@@ -138,12 +143,11 @@ def _load_local_market_snapshot(ticker: str) -> Dict[str, Any]:
     path = get_company_data_csv()
     if not os.path.isfile(path):
         return {}
-    try:
-        df = pd.read_csv(path)
-    except (OSError, UnicodeDecodeError, pd.errors.ParserError) as exc:
-        logger.warning("Could not read local market snapshot %s: %s", path, exc)
+    df, read_err, _ = read_company_data_frame(path)
+    if read_err and df is None:
+        logger.warning("Could not read local market snapshot %s: %s", path, read_err)
         return {}
-    if df.empty:
+    if df is None or df.empty:
         return {}
 
     df.columns = [str(column).lstrip("\ufeff").strip() for column in df.columns]

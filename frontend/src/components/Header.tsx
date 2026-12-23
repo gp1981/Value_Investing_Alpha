@@ -21,7 +21,12 @@ export const Header: React.FC<HeaderProps> = ({
   onLogout,
 }) => {
   const [time, setTime] = useState<string>('');
-  const [storageInfo, setStorageInfo] = useState<{ sizeKb: number; count: number } | null>(null);
+  const [storageInfo, setStorageInfo] = useState<{
+    sizeKb: number;
+    count: number;
+    loadError?: string | null;
+    usingLastGood?: boolean;
+  } | null>(null);
 
   useEffect(() => {
     const updateTime = () => {
@@ -39,7 +44,9 @@ export const Header: React.FC<HeaderProps> = ({
       .then((data) => {
         setStorageInfo({
           sizeKb: data.cache_size_kb || 0,
-          count: data.cached_tickers_count || 0,
+          count: data.valid_tickers_count || data.cached_tickers_count || 0,
+          loadError: data.load_error || null,
+          usingLastGood: Boolean(data.using_last_known_good),
         });
       })
       .catch(() => {});
@@ -67,10 +74,19 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {storageInfo && (
-          <div className="hidden sm:flex items-center gap-1.5 text-terminal-muted" title={`Local cache size: ${storageInfo.sizeKb} KB`}>
-            <HardDrive className="w-3.5 h-3.5 text-terminal-amber" />
+          <div
+            className="hidden sm:flex items-center gap-1.5 text-terminal-muted"
+            title={
+              storageInfo.loadError
+                ? `Cache warning: ${storageInfo.loadError}${storageInfo.usingLastGood ? ' (serving last known good snapshot)' : ''}`
+                : `Local cache size: ${storageInfo.sizeKb} KB`
+            }
+          >
+            <HardDrive className={`w-3.5 h-3.5 ${storageInfo.loadError ? 'text-terminal-red' : 'text-terminal-amber'}`} />
             <span>CACHE:</span>
-            <span className="text-terminal-text font-medium">{storageInfo.count > 0 ? `${storageInfo.count} STOCKS` : 'SYNC READY'}</span>
+            <span className={`font-medium ${storageInfo.loadError ? 'text-terminal-amber' : 'text-terminal-text'}`}>
+              {storageInfo.count > 0 ? `${storageInfo.count} STOCKS` : 'SYNC READY'}
+            </span>
           </div>
         )}
 

@@ -2243,3 +2243,38 @@
 
 ### Immediate Next Step
 - Resume the normal workflow when the next data refresh or application change is needed.
+
+---
+
+## Session 23 - GitHub Issues `#20`, `#21`, and `#22`
+- **Date**: 2026-12-23
+- **Goal**: Review repository documentation and resolve GitHub Issues `#20` (admin approval gate + Blaze → Spark verification), `#21` (superinvestor scrolling, per-period custom cash-flow adjustments, GitHub-style typography, financial statement CSV export), and `#22` (weekly `company_data.csv` overwrite resetting screener to 4 default stocks).
+
+### Actions Completed
+1. **Issue `#22` — Resilient `company_data.csv` Reload (`src/utils/storage.py`, `src/api/routes/screener.py`, `src/api/routes/health.py`, `src/api/routes/company.py`)**:
+   - Diagnosed silent `except Exception: data = []` fallback in `screener.py` (which reverted to the 4 default sample stocks on any `UnicodeDecodeError`, `ParserError`, `;`-delimited Excel export, or GCS FUSE `ESTALE`/empty-file overwrite).
+   - Added shared `read_company_data_frame()` / `read_company_data_csv()` keyed per path by `(st_ino, st_mtime_ns, st_size)` with 3x retry on `OSError`, `utf-8-sig`/`utf-8`/`cp1252`/`latin-1` encoding fallback, `,`/`;`/`\t` delimiter auto-detection, `on_bad_lines="skip"` fallback, and per-path last-known-good preservation.
+   - Enriched `/health/storage` with `valid_tickers_count`, `cache_mtime`, `csv_encoding`, `csv_delimiter`, `columns_preview`, `using_last_known_good`, and `load_error`.
+2. **Issue `#20` — Admin Approval Gate & Blaze → Spark Warning (`src/api/approval.py`, `src/api/auth.py`, `src/api/routes/auth.py`, router guards, `AuthModal.tsx`, `authFetch.ts`, docs)**:
+   - Implemented backend-enforced approval gate (`ADMIN_EMAILS`, `APPROVED_EMAILS`, Firebase custom claims, optional Firestore `approved_users/{uid}` / pre-approved `{email}` doc when `APPROVAL_MODE=firestore`, fail-closed HTTP `403` with zero JWT issued for pending/denied users, plus optional `APPROVAL_WEBHOOK_URL` notification).
+   - Added admin endpoints `GET /api/auth/admin/users` and `POST /api/auth/admin/approval`, `DISABLE_DEMO_USER=true` toggle, and optional `REQUIRE_AUTH_FOR_DATA=true` guard (`require_data_user`) across `screener.py`, `company.py`, and `superinvestors.py`.
+   - Added `frontend/src/utils/authFetch.ts` and wired JWT headers into `App.tsx` (including Blob CSV/Excel exports), `CompanyDrawer.tsx`, and `SuperinvestorsView.tsx`; updated `AuthModal.tsx` with distinct pending/denied states and Firebase `signOut` on rejection.
+   - Verified against official Firebase/GCP docs that downgrading **Blaze → Spark** unlinks billing from the entire GCP project (stopping Cloud Run, Cloud Build, Artifact Registry, and non-default GCS bucket `value-investing-alpha-data`); documented recommendation & deny-all client Firestore rules in `docs/USER_MANAGEMENT_AND_MONETIZATION_SETUP.md` and `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`.
+3. **Issue `#21` — Superinvestor Scrolling, Custom CF Adjustments, Typography & CSV Export (`frontend/`)**:
+   - **Scrolling**: Updated `SuperinvestorsView.tsx` sidebar with sticky header (count badge), bounded height (`max-h-60 lg:max-h-none lg:h-full min-h-0`), and `.scroll-visible-y` scrollbar.
+   - **Custom Cash-Flow Adjustments**: Added per-ticker/view/cadence/period adjustment state (`alpha_cf_adjustments_v1`) in `CompanyDrawer.tsx` with period selector, frozen `ADJ ({period})` column (`—` / `+` / `−`), highlighted adjusted cells, `Adjustments (Net — Custom)` row, and live `Adjusted FCFF` recalculation (`Add = +|item|`, `Subtract = −|item|`, strictly scoped to the selected period).
+   - **Typography**: Replaced JetBrains Mono Google Fonts CDN dependency with GitHub's zero-dependency system sans-serif and monospace stacks in `frontend/tailwind.config.js`, `frontend/index.html`, and `frontend/src/index.css`.
+   - **Statement CSV Export**: Added `EXPORT CSV` button in `CompanyDrawer.tsx` exporting RFC-4180 CSV with company metadata, reporting period dates, statement values, shares reference, Derived/Adjusted FCFF, and itemized custom adjustment details.
+
+### Files Touched
+- `src/utils/storage.py`, `src/api/approval.py` (new), `src/api/auth.py`, `src/api/routes/auth.py`, `src/api/routes/screener.py`, `src/api/routes/health.py`, `src/api/routes/company.py`, `src/api/routes/superinvestors.py`
+- `frontend/index.html`, `frontend/tailwind.config.js`, `frontend/src/index.css`, `frontend/src/utils/authFetch.ts` (new), `frontend/src/App.tsx`, `frontend/src/components/Header.tsx`, `frontend/src/components/AuthModal.tsx`, `frontend/src/components/SuperinvestorsView.tsx`, `frontend/src/components/MethodologyView.tsx`, `frontend/src/components/CompanyDrawer.tsx`
+- `.env.example`, `tests/test_api.py`, `docs/USER_MANAGEMENT_AND_MONETIZATION_SETUP.md`, `docs/CLOUD_RUN_CICD_AND_GOOGLE_AUTH.md`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`
+
+### Verification
+- `.venv\Scripts\python.exe -m pytest tests/ -q`: **44 passed, 7 failed** — all 4 new tests for Issues `#20` and `#22` passed (`test_csv_loader_handles_semicolon_cp1252_and_overwrites`, `test_firebase_admin_approval_gate`, `test_require_auth_for_data_blocks_unauthenticated`, `test_local_register_locked_when_approval_required`). The 7 failures are pre-existing environment/sandbox issues: 5 require outbound `sec.gov` network (blocked in sandbox), and 2 (`test_storage_fallback_when_unmounted`, `test_sec_provider_initialization`) depend on macOS `/Volumes/...` mount semantics on Windows.
+- `frontend/node_modules` and `node`/`npm` were not installed in this Windows environment, so `npm run build` could not be executed here.
+- `git diff --check`: **Passed** (clean).
+
+### Immediate Next Step
+- Run `cd frontend && npm install && npm run build` on a machine with Node.js, verify the UI visually, and deploy to Cloud Run with `ADMIN_EMAILS`, `REQUIRE_ADMIN_APPROVAL=true`, `REQUIRE_AUTH_FOR_DATA=true`, and `DISABLE_DEMO_USER=true`.

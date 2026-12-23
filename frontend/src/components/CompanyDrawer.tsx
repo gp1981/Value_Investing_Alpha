@@ -25,8 +25,10 @@ import {
   UserCheck,
   RefreshCw,
   BarChart3,
-  Users
+  Users,
+  Download
 } from 'lucide-react';
+import { authFetch } from '../utils/authFetch';
 import {
   CompanyDetailResponse,
   CompanyStatementsResponse,
@@ -143,6 +145,18 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
   const [perShareMode, setPerShareMode] = useState<boolean>(false);
   const [statementViewMode, setStatementViewMode] = useState<'ANNUAL' | 'QUARTERLY'>('ANNUAL');
   const [statementCadenceMode, setStatementCadenceMode] = useState<'NORMAL' | 'TTM'>('NORMAL');
+
+  // Custom per-period Cash Flow adjustments (Issue #21)
+  type AdjustmentAction = 'none' | 'add' | 'subtract';
+  const [cfAdjustments, setCfAdjustments] = useState<Record<string, Record<string, AdjustmentAction>>>(() => {
+    try {
+      const saved = localStorage.getItem('alpha_cf_adjustments_v1');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [selectedAdjustPeriod, setSelectedAdjustPeriod] = useState<string>('');
 
   // Seasonality & Non-Recurring State
   const [seasonalityData, setSeasonalityData] = useState<SeasonalityResponse | null>(null);
@@ -274,7 +288,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
       setError(null);
       setErrorMeta(null);
       try {
-        const res = await fetch(`/api/company/${ticker}${refresh ? '?refresh=true' : ''}`);
+        const res = await authFetch(`/api/company/${ticker}${refresh ? '?refresh=true' : ''}`);
         if (!res.ok) {
           const errJson = await res.json().catch(() => ({}));
           const d = errJson.detail;
@@ -319,7 +333,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
       const fetchStatements = async () => {
         setIsStatementsLoading(true);
         try {
-          const res = await fetch(`/api/company/${targetTicker}/statements`);
+          const res = await authFetch(`/api/company/${targetTicker}/statements`);
           if (res.ok) {
             const json = await res.json();
             updateTickerCache(targetTicker, { statements: json });
@@ -337,7 +351,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
 
   // Load EDGAR form catalog once
   useEffect(() => {
-    fetch('/api/company/edgar-forms')
+    authFetch('/api/company/edgar-forms')
       .then((r) => r.json())
       .then((d) => {
         if (Array.isArray(d?.forms)) setEdgarForms(d.forms);
@@ -357,7 +371,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
         if (appliedCustomDates.end) params.set('end_date', appliedCustomDates.end);
       }
       setIsReaderFilingsLoading(true);
-      fetch(`/api/company/${ticker}/filings?${params.toString()}`)
+      authFetch(`/api/company/${ticker}/filings?${params.toString()}`)
         .then((r) => r.json())
         .then((list: SECFilingItem[]) => {
           if (Array.isArray(list)) {
@@ -377,7 +391,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
     if (activeMainTab === 'INSIDERS' && ticker && !insiderData && !isInsiderLoading) {
       const targetTicker = ticker;
       setIsInsiderLoading(true);
-      fetch(`/api/company/${targetTicker}/insider-trades`)
+      authFetch(`/api/company/${targetTicker}/insider-trades`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (d) {
@@ -396,8 +410,8 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
       const targetTicker = ticker;
       setIsEventsGovLoading(true);
       Promise.all([
-        fetch(`/api/company/${targetTicker}/material-events`).then((r) => (r.ok ? r.json() : null)),
-        fetch(`/api/company/${targetTicker}/governance`).then((r) => (r.ok ? r.json() : null)),
+        authFetch(`/api/company/${targetTicker}/material-events`).then((r) => (r.ok ? r.json() : null)),
+        authFetch(`/api/company/${targetTicker}/governance`).then((r) => (r.ok ? r.json() : null)),
       ])
         .then(([ev, gov]) => {
           if (ev) {
@@ -418,7 +432,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
     if (!ticker || fullTextQuery.trim().length < 2) return;
     setIsFullTextSearching(true);
     try {
-      const res = await fetch(`/api/company/${ticker}/search-filing`, {
+      const res = await authFetch(`/api/company/${ticker}/search-filing`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -443,7 +457,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
       let cancelled = false;
       setIsDiffFilingsLoading(true);
       setDiffError(null);
-      fetch(`/api/company/${ticker}/filings?forms=${encodeURIComponent(diffForm)}&limit=20`)
+      authFetch(`/api/company/${ticker}/filings?forms=${encodeURIComponent(diffForm)}&limit=20`)
         .then((r) => (r.ok ? r.json() : []))
         .then((list: SECFilingItem[]) => {
           if (cancelled) return;
@@ -471,7 +485,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
         setIsFilingLoading(true);
         try {
           const secParam = selectedSection ? `?section=${encodeURIComponent(selectedSection)}` : '';
-          const res = await fetch(`/api/company/${ticker}/filing/${selectedAccession}${secParam}`);
+          const res = await authFetch(`/api/company/${ticker}/filing/${selectedAccession}${secParam}`);
           if (res.ok) {
             const json = await res.json();
             setFilingContent(json);
@@ -506,8 +520,8 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
       const targetTicker = ticker;
       setIsSeasonalityLoading(true);
       Promise.all([
-        fetch(`/api/company/${targetTicker}/seasonality`).then((r) => (r.ok ? r.json() : null)),
-        fetch(`/api/company/${targetTicker}/non-recurring`).then((r) => (r.ok ? r.json() : null)),
+        authFetch(`/api/company/${targetTicker}/seasonality`).then((r) => (r.ok ? r.json() : null)),
+        authFetch(`/api/company/${targetTicker}/non-recurring`).then((r) => (r.ok ? r.json() : null)),
       ])
         .then(([sData, nrData]) => {
           if (sData) {
@@ -530,7 +544,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
       const targetTicker = ticker;
       const controller = new AbortController();
       setIsStockSuperinvestorsLoading(true);
-      fetch(`/api/superinvestors/stock-search?q=${encodeURIComponent(targetTicker)}`, {
+      authFetch(`/api/superinvestors/stock-search?q=${encodeURIComponent(targetTicker)}`, {
         signal: controller.signal,
       })
         .then((r) => (r.ok ? r.json() : { query: targetTicker, total_matches: 0, matches: [] }))
@@ -560,7 +574,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
       const targetTicker = ticker;
       const controller = new AbortController();
       setIsCriticalMattersLoading(true);
-      fetch(`/api/company/${encodeURIComponent(targetTicker)}/critical-matters`, {
+      authFetch(`/api/company/${encodeURIComponent(targetTicker)}/critical-matters`, {
         signal: controller.signal,
       })
         .then((r) => (r.ok ? r.json() : null))
@@ -586,7 +600,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
     setIsDiffLoading(true);
     setDiffError(null);
     try {
-      const res = await fetch(`/api/company/${ticker}/filing-diff`, {
+      const res = await authFetch(`/api/company/${ticker}/filing-diff`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -676,9 +690,237 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
     ? currentStatementReport.periods.some((period) => !currentStatementReport.period_end_dates?.[period])
     : false;
 
+  // Per-period custom Cash Flow adjustment helpers (strictly scoped to ticker + view + cadence + period)
+  const cfScopeKey = (period: string) =>
+    `${ticker || ''}|${statementViewMode}|${statementCadenceMode}|${period}`;
+  const getRowAdjKey = (row: { concept?: string; label: string }) => row.concept || row.label;
+  const activeAdjPeriod =
+    currentStatementReport && currentStatementReport.periods.includes(selectedAdjustPeriod)
+      ? selectedAdjustPeriod
+      : currentStatementReport?.periods[0] || '';
+
+  const persistCfAdjustments = (next: Record<string, Record<string, AdjustmentAction>>) => {
+    setCfAdjustments(next);
+    try {
+      localStorage.setItem('alpha_cf_adjustments_v1', JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const getCashFlowAction = (period: string, rowKey: string): AdjustmentAction => {
+    return cfAdjustments[cfScopeKey(period)]?.[rowKey] || 'none';
+  };
+
+  const setCashFlowAction = (period: string, rowKey: string, action: AdjustmentAction) => {
+    const scope = cfScopeKey(period);
+    const prevScope = { ...(cfAdjustments[scope] || {}) };
+    if (action === 'none') {
+      delete prevScope[rowKey];
+    } else {
+      prevScope[rowKey] = action;
+    }
+    const next = { ...cfAdjustments };
+    if (Object.keys(prevScope).length === 0) {
+      delete next[scope];
+    } else {
+      next[scope] = prevScope;
+    }
+    persistCfAdjustments(next);
+  };
+
+  const clearPeriodAdjustments = (period: string) => {
+    const scope = cfScopeKey(period);
+    if (!(scope in cfAdjustments)) return;
+    const next = { ...cfAdjustments };
+    delete next[scope];
+    persistCfAdjustments(next);
+  };
+
+  const clearAllDisplayedAdjustments = () => {
+    const prefix = `${ticker || ''}|${statementViewMode}|${statementCadenceMode}|`;
+    const next = { ...cfAdjustments };
+    Object.keys(next).forEach((k) => {
+      if (k.startsWith(prefix)) delete next[k];
+    });
+    persistCfAdjustments(next);
+  };
+
+  const cfSourceReport =
+    statementViewMode === 'ANNUAL'
+      ? statementCadenceMode === 'TTM'
+        ? statements?.ttm_cash_flow || statements?.cash_flow
+        : statements?.cash_flow
+      : statementCadenceMode === 'TTM'
+      ? statements?.quarterly_ttm_cash_flow || statements?.quarterly_cash_flow
+      : statements?.quarterly_cash_flow;
+
+  const getPeriodAdjustmentSummary = (period: string) => {
+    const scopeMap = cfAdjustments[cfScopeKey(period)] || {};
+    const details: { label: string; concept: string; action: 'add' | 'subtract'; rawValue: number; delta: number }[] = [];
+    let net = 0;
+    if (cfSourceReport) {
+      for (const row of cfSourceReport.rows) {
+        if (row.is_abstract) continue;
+        const rk = getRowAdjKey(row);
+        const action = scopeMap[rk];
+        if (action !== 'add' && action !== 'subtract') continue;
+        const raw = row.values[period];
+        if (raw == null || isNaN(raw)) continue;
+        const delta = action === 'add' ? Math.abs(raw) : -Math.abs(raw);
+        net += delta;
+        details.push({ label: row.label, concept: row.concept || '', action, rawValue: raw, delta });
+      }
+    }
+    return { net, count: details.length, details };
+  };
+
+  const totalDisplayedAdjCount = (currentStatementReport?.periods || []).reduce(
+    (sum, p) => sum + getPeriodAdjustmentSummary(p).count,
+    0
+  );
+
+  const exportCurrentStatementCsv = () => {
+    if (!currentStatementReport || !ticker) return;
+    const stmtLabel =
+      activeStatementTab === 'IS'
+        ? 'Income Statement'
+        : activeStatementTab === 'BS'
+        ? 'Balance Sheet'
+        : 'Cash Flow';
+    const companyName = data?.company_name || statements?.company_name || ticker;
+    const unitLabel = perShareMode ? 'Per Share ($/sh)' : 'Total USD ($)';
+    const escapeCsv = (val: unknown): string => {
+      if (val === null || val === undefined) return '';
+      const s = String(val);
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const periods = currentStatementReport.periods;
+    const periodHeaders = periods.map((p) =>
+      currentStatementReport.period_end_dates?.[p]
+        ? `${p} (${currentStatementReport.period_end_dates[p]})`
+        : p
+    );
+
+    const lines: string[] = [];
+    const pushRow = (cols: unknown[]) => lines.push(cols.map(escapeCsv).join(','));
+
+    // Metadata header block
+    pushRow(['Ticker', ticker]);
+    pushRow(['Company', companyName]);
+    pushRow(['Statement', stmtLabel]);
+    pushRow(['View Mode', statementViewMode]);
+    pushRow(['Cadence', activeStatementTab === 'BS' ? 'POINT_IN_TIME' : statementCadenceMode]);
+    pushRow(['Units', unitLabel]);
+    pushRow(['Exported At (UTC)', new Date().toISOString()]);
+    pushRow([]);
+
+    // Statement table
+    pushRow(['Line Item', 'US-GAAP Concept', 'Row Type', ...periodHeaders]);
+    pushRow([
+      'Shares Outstanding (SEC Point-in-Time / Current TTM)',
+      'SharesOutstandingRef',
+      'REFERENCE',
+      ...periods.map((p) => sharesForPeriod(p) ?? ''),
+    ]);
+
+    for (const row of currentStatementReport.rows) {
+      const cLow = (row.concept || '').toLowerCase();
+      const lLow = (row.label || '').toLowerCase();
+      const isAlreadyPerShare =
+        cLow.includes('pershare') ||
+        cLow.includes('earningspershare') ||
+        lLow.includes('per share') ||
+        lLow.includes('eps');
+      const isShareCount =
+        (cLow.includes('shares') || lLow.includes('shares')) &&
+        !cLow.includes('sharebased') &&
+        !lLow.includes('share-based');
+      const rowType = row.is_abstract ? 'HEADER' : row.is_total ? 'TOTAL' : row.is_derived ? 'DERIVED' : 'LINE_ITEM';
+
+      const vals = periods.map((p) => {
+        if (row.is_abstract) return '';
+        const raw = row.values[p];
+        if (raw == null || isNaN(raw)) return '';
+        if (perShareMode && !isAlreadyPerShare && !isShareCount) {
+          const sh = sharesForPeriod(p);
+          return sh && sh > 0 ? (raw / sh).toFixed(4) : '';
+        }
+        return raw;
+      });
+      pushRow([row.label, row.concept || '', rowType, ...vals]);
+    }
+
+    // Cash Flow tab: include Custom Adjustments & Derived / Adjusted FCFF rows
+    if (activeStatementTab === 'CF') {
+      const adjByPeriod = periods.map((p) => getPeriodAdjustmentSummary(p));
+      pushRow([
+        'Custom Adjustments (Net)',
+        'CustomAdjustmentsNet',
+        'ADJUSTMENT',
+        ...periods.map((p, idx) => {
+          const net = adjByPeriod[idx].net;
+          if (perShareMode) {
+            const sh = sharesForPeriod(p);
+            return sh && sh > 0 ? (net / sh).toFixed(4) : '';
+          }
+          return net;
+        }),
+      ]);
+
+      if (currentDerivedFcff && currentDerivedFcff.rows.length > 0) {
+        pushRow([]);
+        pushRow(['Derived FCFF Summary', 'Concept', 'Row Type', ...periodHeaders]);
+        for (const row of currentDerivedFcff.rows) {
+          const isBaseFcff = row.concept === 'Derived_FCFF';
+          const vals = periods.map((p) => {
+            const raw = row.values[p];
+            if (raw == null || isNaN(raw)) return '';
+            const effective = isBaseFcff ? raw + getPeriodAdjustmentSummary(p).net : raw;
+            if (perShareMode && row.unit_type !== 'percent') {
+              const sh = sharesForPeriod(p);
+              return sh && sh > 0 ? (effective / sh).toFixed(4) : '';
+            }
+            return effective;
+          });
+          pushRow([
+            isBaseFcff ? 'Adjusted FCFF = CFO - CapEx + Custom Adj.' : row.label,
+            row.concept || '',
+            row.is_total ? 'TOTAL' : 'DERIVED',
+            ...vals,
+          ]);
+        }
+      }
+
+      const allDetails = periods.flatMap((p) =>
+        getPeriodAdjustmentSummary(p).details.map((d) => ({ period: p, ...d }))
+      );
+      if (allDetails.length > 0) {
+        pushRow([]);
+        pushRow(['Custom Adjustment Details', 'Period', 'Action', 'Item Value ($)', 'Net FCF Effect ($)']);
+        for (const d of allDetails) {
+          pushRow([d.label, d.period, d.action === 'add' ? 'Add' : 'Subtract', d.rawValue, d.delta]);
+        }
+      }
+    }
+
+    const csv = '\uFEFF' + lines.join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateTag = new Date().toISOString().slice(0, 10);
+    const safeStmt = stmtLabel.toUpperCase().replace(/\s+/g, '_');
+    a.href = url;
+    a.download = `${ticker}_${safeStmt}_${statementViewMode}_${activeStatementTab === 'BS' ? 'PIT' : statementCadenceMode}_${dateTag}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div
-      className="fixed inset-y-0 right-0 bg-terminal-panel border-l border-terminal-border z-30 shadow-2xl flex flex-col font-mono text-xs select-none"
+      className="fixed inset-y-0 right-0 bg-terminal-panel border-l border-terminal-border z-30 shadow-2xl flex flex-col text-xs select-none"
       style={{ width: isExpanded ? '94vw' : drawerWidth }}
     >
       {/* Drag Resize Handle */}
@@ -766,7 +1008,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
               if (!ticker) return;
               setIsLoading(true);
               setError(null);
-              fetch(`/api/company/${ticker}?refresh=true`)
+              authFetch(`/api/company/${ticker}?refresh=true`)
                 .then(async (res) => {
                   if (!res.ok) {
                     const errJson = await res.json().catch(() => ({}));
@@ -1451,6 +1693,17 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                     EXACT ($)
                   </button>
                 </div>
+
+                {/* Export Current Statement CSV (Issue #21) */}
+                <button
+                  onClick={exportCurrentStatementCsv}
+                  disabled={!currentStatementReport || currentStatementReport.rows.length === 0}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded border border-terminal-green/50 bg-terminal-green/15 hover:bg-terminal-green/25 text-terminal-green font-bold text-[10px] transition-colors disabled:opacity-40"
+                  title="Export currently displayed statement (company, reporting periods, values, and any Cash Flow adjustments) as CSV"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>EXPORT CSV</span>
+                </button>
               </div>
             </div>
 
@@ -1465,6 +1718,77 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
               </div>
             ) : (
               <div className="space-y-3">
+                {/* Custom Cash-Flow Adjustments Control Bar (Issue #21 — CF tab only) */}
+                {activeStatementTab === 'CF' && currentStatementReport.periods.length > 0 && (() => {
+                  const activeSummary = activeAdjPeriod ? getPeriodAdjustmentSummary(activeAdjPeriod) : { net: 0, count: 0, details: [] };
+                  const activeShares = activeAdjPeriod ? sharesForPeriod(activeAdjPeriod) : null;
+                  const netDisplay = perShareMode
+                    ? activeShares && activeShares > 0
+                      ? activeSummary.net / activeShares
+                      : null
+                    : activeSummary.net;
+                  const formattedNet =
+                    netDisplay == null
+                      ? '—'
+                      : perShareMode
+                      ? `${netDisplay >= 0 ? '+' : '-'}$${Math.abs(netDisplay).toFixed(2)}`
+                      : `${netDisplay >= 0 ? '+' : '-'}${showFullNumbers ? formatCurrencyFull(Math.abs(netDisplay)) : formatCurrencyCompact(Math.abs(netDisplay))}`;
+
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded border border-terminal-cyan/40 bg-cyan-950/15 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-terminal-cyan uppercase tracking-wide text-[10px]">
+                          Custom FCF Adjustments:
+                        </span>
+                        <label className="flex items-center gap-1.5 text-[10.5px] text-terminal-muted">
+                          <span>Period:</span>
+                          <select
+                            value={activeAdjPeriod}
+                            onChange={(e) => setSelectedAdjustPeriod(e.target.value)}
+                            className="bg-terminal-bg border border-terminal-border rounded px-2 py-0.5 text-terminal-text font-mono text-[10.5px] focus:outline-none focus:border-terminal-cyan"
+                          >
+                            {currentStatementReport.periods.map((p) => {
+                              const pCount = getPeriodAdjustmentSummary(p).count;
+                              return (
+                                <option key={p} value={p}>
+                                  {p}{pCount > 0 ? ` (${pCount} adj)` : ''}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </label>
+                        <span className="font-mono tabular-numbers text-[10.5px] px-2 py-0.5 rounded bg-terminal-bg border border-terminal-border">
+                          Net ({activeAdjPeriod}):{' '}
+                          <strong className={activeSummary.net > 0 ? 'text-terminal-green' : activeSummary.net < 0 ? 'text-terminal-red' : 'text-terminal-muted'}>
+                            {formattedNet}
+                          </strong>
+                        </span>
+                        <span className="text-[10px] text-terminal-muted hidden xl:inline">
+                          Use <strong className="text-terminal-green">+</strong> / <strong className="text-terminal-red">−</strong> / <strong>—</strong> in the ADJ column to adjust FCF for {activeAdjPeriod} only (Add = +|item|, Subtract = −|item|).
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {activeSummary.count > 0 && (
+                          <button
+                            onClick={() => clearPeriodAdjustments(activeAdjPeriod)}
+                            className="px-2 py-0.5 rounded border border-terminal-border text-[10px] text-terminal-muted hover:text-terminal-text hover:bg-terminal-bg transition-colors"
+                          >
+                            Clear {activeAdjPeriod}
+                          </button>
+                        )}
+                        {totalDisplayedAdjCount > 0 && (
+                          <button
+                            onClick={clearAllDisplayedAdjustments}
+                            className="px-2 py-0.5 rounded border border-red-700/50 text-[10px] text-terminal-red hover:bg-red-950/30 transition-colors"
+                          >
+                            Clear All ({totalDisplayedAdjCount})
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Derived FCFF Section (Issue #2 — Cash Flow tab only, Visually Distinct Calculated Block) */}
                 {activeStatementTab === 'CF' && currentDerivedFcff && currentDerivedFcff.rows.length > 0 && (
                   <div className="border border-amber-600/50 rounded bg-amber-950/10 overflow-hidden">
@@ -1481,59 +1805,115 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                         Historical cap = SEC period-end shares × local period-end close; latest market cap is used for TTM.
                       </span>
                     </div>
-                    <div className="scroll-visible" style={{ maxHeight: '280px' }}>
-                      <table className="min-w-[800px] w-full text-[11px] tabular-numbers border-collapse">
+                    <div className="scroll-visible" style={{ maxHeight: '300px' }}>
+                      <table className="min-w-[800px] w-full text-[11px] font-mono tabular-numbers border-collapse">
                         <thead className="sticky top-0 z-30 bg-terminal-bg">
                           <tr className="border-b border-amber-600/40 text-amber-300/90">
-                            <th className="sticky left-0 top-0 z-40 bg-terminal-bg py-1 px-3 text-left font-bold w-[250px] min-w-[220px] max-w-[250px] border-r border-amber-600/40">
+                            <th className="sticky left-0 top-0 z-40 bg-terminal-bg py-1 px-3 text-left font-bold font-sans w-[250px] min-w-[220px] max-w-[250px] border-r border-amber-600/40">
                               DERIVED COMPONENT
                             </th>
                             {currentDerivedFcff.periods.map((period) => (
-                                    <th key={period} className="py-1 px-3 text-right font-bold whitespace-nowrap">
-                                      {statementPeriodHeader(currentDerivedFcff, period)}
-                                    </th>
+                              <th key={period} className="py-1 px-3 text-right font-bold whitespace-nowrap">
+                                {statementPeriodHeader(currentDerivedFcff, period)}
+                              </th>
                             ))}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-amber-700/20">
-                          {currentDerivedFcff.rows.map((row, idx) => (
-                            <tr key={idx} className={row.is_total ? 'bg-amber-950/25 font-bold' : 'hover:bg-amber-950/15'}>
-                              <td
-                                className="sticky left-0 z-10 bg-terminal-panel py-1 px-3 text-left truncate max-w-[250px] border-r border-amber-600/30 text-amber-200"
-                                style={{ paddingLeft: `${12 + row.depth * 12}px` }}
-                                title={row.label}
-                              >
-                                {row.label}
-                              </td>
-                              {currentDerivedFcff.periods.map((period, pIdx) => {
-                                const rawVal = row.values[period];
-                                let displayStr = '—';
-                                if (rawVal != null) {
-                                  if (row.unit_type === 'percent') {
-                                    displayStr = `${rawVal.toFixed(1)}%`;
-                                  } else if (perShareMode) {
-                                    const periodShares = sharesForPeriod(period);
-                                    const v = periodShares && periodShares > 0 ? rawVal / periodShares : null;
-                                    if (v != null) {
-                                      displayStr = v < 0 ? `-$${Math.abs(v).toFixed(2)}` : `$${v.toFixed(2)}`;
-                                    }
-                                  } else {
-                                    displayStr = showFullNumbers ? formatCurrencyFull(rawVal) : formatCurrencyCompact(rawVal);
-                                  }
-                                }
-                                return (
+                          {currentDerivedFcff.rows.flatMap((row, idx) => {
+                            const isFcffTotal = row.concept === 'Derived_FCFF';
+                            const formatDerivedVal = (rawVal: number | null | undefined, period: string, signed = false) => {
+                              if (rawVal == null) return '—';
+                              if (row.unit_type === 'percent') return `${rawVal.toFixed(1)}%`;
+                              const v = perShareMode
+                                ? (() => {
+                                    const ps = sharesForPeriod(period);
+                                    return ps && ps > 0 ? rawVal / ps : null;
+                                  })()
+                                : rawVal;
+                              if (v == null) return '—';
+                              const sign = v < 0 ? '-' : signed && v > 0 ? '+' : '';
+                              if (perShareMode) return `${sign}$${Math.abs(v).toFixed(2)}`;
+                              const absFormatted = showFullNumbers
+                                ? formatCurrencyFull(Math.abs(v))
+                                : formatCurrencyCompact(Math.abs(v));
+                              return `${sign}${absFormatted}`;
+                            };
+
+                            const rendered: React.ReactNode[] = [];
+                            if (isFcffTotal) {
+                              rendered.push(
+                                <tr key="custom-adj-row" className="bg-cyan-950/20 hover:bg-cyan-950/30">
                                   <td
-                                    key={period}
-                                    className={`py-1 px-3 text-right whitespace-nowrap ${
-                                      row.is_total ? 'text-amber-300 font-bold' : 'text-amber-100/80'
-                                    }`}
+                                    className="sticky left-0 z-10 bg-terminal-panel py-1 px-3 text-left font-sans truncate max-w-[250px] border-r border-amber-600/30 text-terminal-cyan font-semibold"
+                                    title="Net custom cash-flow adjustments selected per period"
                                   >
-                                    {displayStr}
+                                    Adjustments (Net — Custom)
                                   </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
+                                  {currentDerivedFcff.periods.map((period) => {
+                                    const { net, count } = getPeriodAdjustmentSummary(period);
+                                    return (
+                                      <td
+                                        key={`adj-${period}`}
+                                        className={`py-1 px-3 text-right whitespace-nowrap font-semibold ${
+                                          count === 0
+                                            ? 'text-terminal-muted'
+                                            : net > 0
+                                            ? 'text-terminal-green'
+                                            : net < 0
+                                            ? 'text-terminal-red'
+                                            : 'text-amber-200'
+                                        }`}
+                                        title={count > 0 ? `${count} item(s) adjusted in ${period}` : `No custom adjustments in ${period}`}
+                                      >
+                                        {count === 0 ? '—' : formatDerivedVal(net, period, true)}
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              );
+                            }
+
+                            rendered.push(
+                              <tr key={idx} className={row.is_total ? 'bg-amber-950/25 font-bold' : 'hover:bg-amber-950/15'}>
+                                <td
+                                  className="sticky left-0 z-10 bg-terminal-panel py-1 px-3 text-left font-sans truncate max-w-[250px] border-r border-amber-600/30 text-amber-200"
+                                  style={{ paddingLeft: `${12 + row.depth * 12}px` }}
+                                  title={isFcffTotal ? 'Base FCFF = CFO − CapEx, adjusted per period by Custom Adjustments' : row.label}
+                                >
+                                  {isFcffTotal ? 'Derived FCFF = CFO − CapEx + Adj.' : row.label}
+                                </td>
+                                {currentDerivedFcff.periods.map((period) => {
+                                  const rawVal = row.values[period];
+                                  const summary = isFcffTotal ? getPeriodAdjustmentSummary(period) : null;
+                                  const effectiveVal =
+                                    isFcffTotal && rawVal != null && summary
+                                      ? rawVal + summary.net
+                                      : rawVal;
+                                  const displayStr = formatDerivedVal(effectiveVal, period);
+                                  const baseTooltip =
+                                    isFcffTotal && summary && summary.count > 0 && rawVal != null
+                                      ? `Base FCFF: ${formatDerivedVal(rawVal, period)} | Net Adj: ${formatDerivedVal(summary.net, period, true)}`
+                                      : undefined;
+                                  return (
+                                    <td
+                                      key={period}
+                                      title={baseTooltip}
+                                      className={`py-1 px-3 text-right whitespace-nowrap ${
+                                        row.is_total ? 'text-amber-300 font-bold' : 'text-amber-100/80'
+                                      }`}
+                                    >
+                                      {displayStr}
+                                      {isFcffTotal && summary && summary.count > 0 && (
+                                        <span className="ml-1 text-[9px] text-terminal-cyan font-normal">ADJ</span>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            );
+                            return rendered;
+                          })}
                         </tbody>
                       </table>
                     </div>
@@ -1608,14 +1988,32 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                     )}
                   </div>
                   <div className="scroll-visible">
-                    <table className="min-w-[800px] w-full text-[11px] tabular-numbers border-collapse">
+                    <table className="min-w-[800px] w-full text-[11px] font-mono tabular-numbers border-collapse">
                       <thead className="sticky top-0 z-30 bg-terminal-bg">
                         <tr className="bg-terminal-bg border-b border-terminal-border text-terminal-muted">
-                          <th className="sticky left-0 top-0 z-40 bg-terminal-bg py-1.5 px-3 text-left font-bold w-[250px] min-w-[220px] max-w-[250px] border-r border-terminal-border">
+                          <th className="sticky left-0 top-0 z-40 bg-terminal-bg py-1.5 px-3 text-left font-bold font-sans w-[250px] min-w-[250px] max-w-[250px] border-r border-terminal-border">
                             LINE ITEM (US-GAAP)
                           </th>
+                          {activeStatementTab === 'CF' && activeAdjPeriod && (
+                            <th
+                              className="sticky left-[250px] top-0 z-40 bg-terminal-bg py-1.5 px-2 text-center font-bold font-sans w-[92px] min-w-[92px] border-r border-terminal-border text-terminal-cyan whitespace-nowrap"
+                              title={`Select Add (+), Subtract (−), or No adjustment (—) for ${activeAdjPeriod}`}
+                            >
+                              ADJ ({activeAdjPeriod})
+                            </th>
+                          )}
                           {currentStatementReport.periods.map((period) => (
-                            <th key={period} className="py-1.5 px-3 text-right font-bold whitespace-nowrap">
+                            <th
+                              key={period}
+                              onClick={() => activeStatementTab === 'CF' && setSelectedAdjustPeriod(period)}
+                              className={`py-1.5 px-3 text-right font-bold whitespace-nowrap ${
+                                activeStatementTab === 'CF' ? 'cursor-pointer hover:text-terminal-cyan' : ''
+                              } ${
+                                activeStatementTab === 'CF' && period === activeAdjPeriod
+                                  ? 'text-terminal-cyan bg-cyan-950/20'
+                                  : ''
+                              }`}
+                            >
                               {statementPeriodHeader(currentStatementReport, period)}
                             </th>
                           ))}
@@ -1625,11 +2023,14 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                       {/* Reference Row: Exact Shares Outstanding used for $/Share calculation */}
                       <tr className="bg-cyan-950/20 border-b border-cyan-700/40 text-cyan-200 font-semibold">
                         <td
-                          className="sticky left-0 z-10 bg-terminal-panel py-1 px-3 text-left truncate max-w-[250px] border-r border-cyan-700/40"
+                          className="sticky left-0 z-10 bg-terminal-panel py-1 px-3 text-left font-sans truncate max-w-[250px] border-r border-cyan-700/40"
                           title="Historical values are SEC point-in-time shares. The current TTM value uses total shares from the local market snapshot."
                         >
                           Shares Outstanding (SEC Point-in-Time / Current TTM)
                         </td>
+                        {activeStatementTab === 'CF' && activeAdjPeriod && (
+                          <td className="sticky left-[250px] z-10 bg-terminal-panel py-1 px-2 border-r border-cyan-700/40" />
+                        )}
                         {currentStatementReport.periods.map((period) => {
                           const sh = sharesForPeriod(period);
                           return (
@@ -1654,6 +2055,17 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                           (cLow.includes('shares') || lLow.includes('shares')) &&
                           !cLow.includes('sharebased') &&
                           !lLow.includes('share-based');
+                        const rowAdjKey = getRowAdjKey(row);
+                        const activeAction =
+                          activeStatementTab === 'CF' && activeAdjPeriod
+                            ? getCashFlowAction(activeAdjPeriod, rowAdjKey)
+                            : 'none';
+                        const hasValInActivePeriod =
+                          activeStatementTab === 'CF' &&
+                          activeAdjPeriod &&
+                          !isHeader &&
+                          row.values[activeAdjPeriod] != null &&
+                          !isNaN(Number(row.values[activeAdjPeriod]));
 
                         return (
                           <tr
@@ -1667,7 +2079,7 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                             }`}
                           >
                             <td
-                              className={`sticky left-0 z-10 py-1 px-3 text-left truncate max-w-[250px] border-r border-terminal-border ${
+                              className={`sticky left-0 z-10 py-1 px-3 text-left font-sans truncate max-w-[250px] border-r border-terminal-border ${
                                 isHeader
                                   ? 'bg-terminal-panel text-terminal-cyan'
                                   : isTotal
@@ -1679,7 +2091,58 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                             >
                               {row.label}
                             </td>
-                            {currentStatementReport.periods.map((period, pIdx) => {
+                            {activeStatementTab === 'CF' && activeAdjPeriod && (
+                              <td
+                                className={`sticky left-[250px] z-10 py-0.5 px-1.5 text-center border-r border-terminal-border ${
+                                  isHeader ? 'bg-terminal-panel' : isTotal ? 'bg-terminal-bg' : 'bg-terminal-card'
+                                }`}
+                              >
+                                {hasValInActivePeriod ? (
+                                  <div className="inline-flex items-center rounded border border-terminal-border overflow-hidden text-[10px]">
+                                    <button
+                                      type="button"
+                                      onClick={() => setCashFlowAction(activeAdjPeriod, rowAdjKey, 'none')}
+                                      title="No adjustment"
+                                      aria-label={`No adjustment for ${row.label} (${activeAdjPeriod})`}
+                                      className={`px-1.5 py-0.5 font-bold transition-colors ${
+                                        activeAction === 'none'
+                                          ? 'bg-terminal-border text-terminal-text'
+                                          : 'bg-terminal-bg text-terminal-muted hover:text-terminal-text'
+                                      }`}
+                                    >
+                                      —
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setCashFlowAction(activeAdjPeriod, rowAdjKey, 'add')}
+                                      title={`Add |value| to FCF for ${activeAdjPeriod}`}
+                                      aria-label={`Add ${row.label} (${activeAdjPeriod})`}
+                                      className={`px-1.5 py-0.5 font-bold border-l border-terminal-border transition-colors ${
+                                        activeAction === 'add'
+                                          ? 'bg-terminal-green text-terminal-bg'
+                                          : 'bg-terminal-bg text-terminal-green/70 hover:text-terminal-green'
+                                      }`}
+                                    >
+                                      +
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setCashFlowAction(activeAdjPeriod, rowAdjKey, 'subtract')}
+                                      title={`Subtract |value| from FCF for ${activeAdjPeriod}`}
+                                      aria-label={`Subtract ${row.label} (${activeAdjPeriod})`}
+                                      className={`px-1.5 py-0.5 font-bold border-l border-terminal-border transition-colors ${
+                                        activeAction === 'subtract'
+                                          ? 'bg-terminal-red text-white'
+                                          : 'bg-terminal-bg text-terminal-red/70 hover:text-terminal-red'
+                                      }`}
+                                    >
+                                      −
+                                    </button>
+                                  </div>
+                                ) : null}
+                              </td>
+                            )}
+                            {currentStatementReport.periods.map((period) => {
                               const rawVal = row.values[period];
                               let val = rawVal;
                               let displayStr = '—';
@@ -1700,20 +2163,111 @@ export const CompanyDrawer: React.FC<CompanyDrawerProps> = ({
                                   displayStr = showFullNumbers ? formatCurrencyFull(val) : formatCurrencyCompact(val);
                                 }
                               }
+                              const cellAction =
+                                activeStatementTab === 'CF' && !isHeader
+                                  ? getCashFlowAction(period, rowAdjKey)
+                                  : 'none';
                               return (
                                 <td
                                   key={period}
+                                  onClick={() => activeStatementTab === 'CF' && !isHeader && setSelectedAdjustPeriod(period)}
                                   className={`py-1 px-3 text-right whitespace-nowrap ${
-                                    isTotal ? 'font-bold text-terminal-text' : 'text-terminal-muted'
+                                    activeStatementTab === 'CF' && !isHeader ? 'cursor-pointer' : ''
+                                  } ${
+                                    cellAction === 'add'
+                                      ? 'bg-emerald-950/35 text-terminal-green font-semibold'
+                                      : cellAction === 'subtract'
+                                      ? 'bg-rose-950/35 text-terminal-red font-semibold'
+                                      : activeStatementTab === 'CF' && period === activeAdjPeriod && !isHeader
+                                      ? 'bg-cyan-950/15 ' + (isTotal ? 'font-bold text-terminal-text' : 'text-terminal-text')
+                                      : isTotal
+                                      ? 'font-bold text-terminal-text'
+                                      : 'text-terminal-muted'
                                   }`}
                                 >
-                                  {isHeader ? '' : displayStr}
+                                  {isHeader ? '' : (
+                                    <>
+                                      {cellAction === 'add' && <span className="mr-1 text-[9.5px] font-bold">+</span>}
+                                      {cellAction === 'subtract' && <span className="mr-1 text-[9.5px] font-bold">−</span>}
+                                      {displayStr}
+                                    </>
+                                  )}
                                 </td>
                               );
                             })}
                           </tr>
                         );
                       })}
+                      {/* Cash Flow Statement Adjustments & Resulting FCF Summary Rows (Issue #21) */}
+                      {activeStatementTab === 'CF' && (() => {
+                        const baseFcffRow = currentDerivedFcff?.rows.find((r) => r.concept === 'Derived_FCFF');
+                        const formatSummaryVal = (rawVal: number | null | undefined, period: string, signed = false) => {
+                          if (rawVal == null) return '—';
+                          const v = perShareMode
+                            ? (() => {
+                                const ps = sharesForPeriod(period);
+                                return ps && ps > 0 ? rawVal / ps : null;
+                              })()
+                            : rawVal;
+                          if (v == null) return '—';
+                          const sign = v < 0 ? '-' : signed && v > 0 ? '+' : '';
+                          return perShareMode
+                            ? `${sign}$${Math.abs(v).toFixed(2)}`
+                            : `${sign}${showFullNumbers ? formatCurrencyFull(Math.abs(v)) : formatCurrencyCompact(Math.abs(v))}`;
+                        };
+                        return (
+                          <>
+                            <tr className="bg-cyan-950/25 border-t-2 border-cyan-600/50 font-semibold">
+                              <td className="sticky left-0 z-10 bg-terminal-panel py-1.5 px-3 text-left font-sans text-terminal-cyan border-r border-cyan-600/40">
+                                Adjustments (Net — Custom)
+                              </td>
+                              {activeAdjPeriod && (
+                                <td className="sticky left-[250px] z-10 bg-terminal-panel py-1.5 px-2 text-center font-sans text-[10px] text-terminal-muted border-r border-cyan-600/40">
+                                  {getPeriodAdjustmentSummary(activeAdjPeriod).count > 0
+                                    ? `${getPeriodAdjustmentSummary(activeAdjPeriod).count} sel`
+                                    : '0'}
+                                </td>
+                              )}
+                              {currentStatementReport.periods.map((period) => {
+                                const { net, count } = getPeriodAdjustmentSummary(period);
+                                return (
+                                  <td
+                                    key={`cf-adj-${period}`}
+                                    className={`py-1.5 px-3 text-right whitespace-nowrap ${
+                                      count === 0 ? 'text-terminal-muted' : net > 0 ? 'text-terminal-green' : net < 0 ? 'text-terminal-red' : 'text-amber-200'
+                                    }`}
+                                  >
+                                    {count === 0 ? '—' : formatSummaryVal(net, period, true)}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                            {baseFcffRow && (
+                              <tr className="bg-amber-950/25 border-t border-amber-600/50 font-bold">
+                                <td className="sticky left-0 z-10 bg-terminal-bg py-1.5 px-3 text-left font-sans text-amber-300 border-r border-amber-600/40">
+                                  Adjusted FCF (CFO − CapEx + Adj.)
+                                </td>
+                                {activeAdjPeriod && (
+                                  <td className="sticky left-[250px] z-10 bg-terminal-bg py-1.5 px-2 border-r border-amber-600/40" />
+                                )}
+                                {currentStatementReport.periods.map((period) => {
+                                  const baseVal = baseFcffRow.values[period];
+                                  const adjNet = getPeriodAdjustmentSummary(period).net;
+                                  const adjusted = baseVal != null ? baseVal + adjNet : null;
+                                  return (
+                                    <td
+                                      key={`cf-fcf-adj-${period}`}
+                                      className="py-1.5 px-3 text-right whitespace-nowrap text-amber-300"
+                                    >
+                                      {formatSummaryVal(adjusted, period)}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            )}
+                          </>
+                        );
+                      })()}
                     </tbody>
                   </table>
                 </div>

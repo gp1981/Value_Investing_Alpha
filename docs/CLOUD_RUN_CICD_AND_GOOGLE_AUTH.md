@@ -291,13 +291,20 @@ The following files are **already wired up** in this repository—you do **not**
 
 ---
 
-## Known Security / Auth Gaps (To Be Addressed)
+## Known Security / Auth Gaps (Status Update)
 
-- **Unauthenticated Superinvestor (13F) SEC Data Access**:
-  - **Symptom**: Visiting the **SUPERINVESTORS (13F)** tab in the web app allows any unauthenticated visitor (guest) to trigger live SEC EDGAR 13F-HR fetches and view superinvestor portfolio holdings without logging in.
-  - **Root Cause**:
-    - Backend: `GET /api/superinvestors/list` and `GET /api/superinvestors/{cik}` in `src/api/routes/superinvestors.py` do not enforce authentication (`Depends(get_current_user)`).
-    - Frontend: `frontend/src/components/SuperinvestorsView.tsx` calls `/api/superinvestors/list` and `/api/superinvestors/${selectedCik}` without an `Authorization: Bearer ...` header, and the tab is accessible in guest mode.
+- **Unauthenticated Data & Superinvestor (13F) API Access** (Resolved in code — Issue `#20`):
+  - `src/api/routes/screener.py`, `src/api/routes/company.py`, and `src/api/routes/superinvestors.py` now share the `require_data_user` router dependency, and `frontend/` attaches `Authorization: Bearer <token>` on all API calls and CSV/Excel exports.
+  - Set `REQUIRE_AUTH_FOR_DATA=true`, `REQUIRE_ADMIN_APPROVAL=true`, `DISABLE_DEMO_USER=true`, and `ADMIN_EMAILS=<your-email>` in Cloud Run environment variables to enforce fail-closed access in production.
+  - See [USER_MANAGEMENT_AND_MONETIZATION_SETUP.md](USER_MANAGEMENT_AND_MONETIZATION_SETUP.md) for the approval workflow and verified **Blaze → Spark** billing warning.
+
+## Weekly `company_data.csv` Reload Reliability (Issue #22)
+
+- Both `src/api/routes/screener.py` and `src/api/routes/health.py` now use the shared resilient CSV loader (`src/utils/storage.py`: `read_company_data_frame` / `read_company_data_csv`):
+  - Tracks `(st_ino, st_mtime_ns, st_size)` so overwritten CSVs reload immediately without stale caches.
+  - Retries up to 3 times on `OSError` / `ESTALE` / mid-upload empty files (common on GCS FUSE overwrites).
+  - Auto-tries `utf-8-sig`, `utf-8`, `cp1252`, `latin-1`, auto-detects `,` / `;` / `\t` delimiters, and falls back to `on_bad_lines="skip"` instead of discarding all rows into the 4-stock sample fallback.
+  - Preserves the last-known-good DataFrame per path on transient overwrite errors and exposes `valid_tickers_count`, `cache_mtime`, `csv_encoding`, `csv_delimiter`, `columns_preview`, `using_last_known_good`, and `load_error` in `/health/storage`.
 
 ---
 
