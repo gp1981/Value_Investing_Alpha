@@ -696,3 +696,57 @@ def test_local_register_locked_when_approval_required(monkeypatch):
     r_login_ok = client.post("/api/auth/login", json={"email": email, "password": "securepassword123"})
     assert r_login_ok.status_code == 200
     assert "access_token" in r_login_ok.json()
+
+
+def test_company_details_falls_back_to_live_market_data_without_csv(monkeypatch):
+    """When local company_data.csv is absent, /api/company/{ticker} falls back to yfinance MarketData."""
+    from src.api.routes import company
+    from src.data.schemas import FinancialStatement, MarketData
+
+    company._company_cache.pop("GOOGL", None)
+    monkeypatch.setattr(company, "_load_local_market_snapshot", lambda _t: {})
+    monkeypatch.setattr(company, "compute_company_horizon_metrics", lambda *_a, **_kw: (None, None, None, None, []))
+    monkeypatch.setattr(
+        "src.data.sec_provider.SECProvider.get_financials",
+        lambda _self, ticker, enrich=False: FinancialStatement(
+            ticker=ticker,
+            ebit=95_000_000_000.0,
+            total_assets=400_000_000_000.0,
+            total_liabilities=120_000_000_000.0,
+            current_assets=160_000_000_000.0,
+            current_liabilities=80_000_000_000.0,
+            cash_and_equivalents=100_000_000_000.0,
+            short_term_debt=2_000_000_000.0,
+            long_term_debt=13_000_000_000.0,
+            net_fixed_assets=140_000_000_000.0,
+            shares_outstanding=12_400_000_000,
+            company_name="Alphabet Inc.",
+            sic_code=7370,
+            industry="Services-Computer Programming, Data Processing, Etc.",
+            revenue=320_000_000_000.0,
+            net_income=80_000_000_000.0,
+            shareholders_equity=280_000_000_000.0,
+        ),
+    )
+    monkeypatch.setattr(
+        "src.data.sec_provider.SECProvider.get_filings",
+        lambda _self, ticker, limit=25: [],
+    )
+    monkeypatch.setattr(
+        "src.data.market_provider.MarketDataProvider.get_market_data",
+        lambda _self, ticker: MarketData(
+            ticker=ticker,
+            price=180.0,
+            market_cap=2_232_000_000_000.0,
+            shares_outstanding=12_400_000_000,
+            last_updated="2026-12-23T00:00:00",
+        ),
+    )
+
+    resp = client.get("/api/company/GOOGL")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["ticker"] == "GOOGL"
+    assert body["price"] == 180.0
+    assert body["market_data_status"] == "live_yfinance"
+    company._company_cache.pop("GOOGL", None)

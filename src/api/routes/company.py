@@ -395,6 +395,18 @@ def get_company_details(
                     shares_outstanding=int(market_snapshot["shares_outstanding"]),
                     last_updated=market_snapshot.get("market_data_retrieved_at") or "",
                 )
+            elif fs is not None:
+                # Fall back to live yfinance quote when local company_data.csv is absent or lacks this ticker
+                try:
+                    md = integrator.market.get_market_data(cand)
+                    if md is not None:
+                        market_snapshot = {
+                            "market_data_retrieved_at": md.last_updated,
+                            "market_data_status": "live_yfinance",
+                        }
+                except Exception as md_exc:
+                    logger.warning("Live yfinance fallback failed for %s: %s", cand, md_exc)
+                    md = None
             if fs is not None and md is not None:
                 clean_ticker = cand
                 break
