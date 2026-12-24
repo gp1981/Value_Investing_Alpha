@@ -2278,3 +2278,25 @@
 
 ### Immediate Next Step
 - Run `cd frontend && npm install && npm run build` on a machine with Node.js, verify the UI visually, and deploy to Cloud Run with `ADMIN_EMAILS`, `REQUIRE_ADMIN_APPROVAL=true`, `REQUIRE_AUTH_FOR_DATA=true`, and `DISABLE_DEMO_USER=true`.
+
+---
+
+## Session 24 - GitHub Issue `#23`: Shares Outstanding in Financials
+- **Date**: 2026-12-24
+- **Goal**: Fix missing (`—`) `Shares Outstanding (SEC Point-in-Time / Current TTM)` rows in `FINANCIALS (MULTI-YEAR)` across annual and quarterly periods.
+
+### Actions Completed
+1. **Root Cause (`src/api/routes/company.py`)**:
+   - `_extract_period_end_shares()` only inspected Balance Sheet statement rows (`bs_report`, `q_bs_report`). Many SEC filers report `EntityCommonStockSharesOutstanding` on the 10-K/10-Q cover page (DEI) or `CommonStockSharesOutstanding` in `EntityFacts` rather than as a Balance Sheet presentation line item, leaving `shares_by_period` empty (`—`).
+   - Additionally, `latest_shares` (used for `TTM`) returned `None` when `output/company_data.csv` was absent locally.
+2. **Fix (`src/api/routes/company.py`, `tests/test_api.py`)**:
+   - Expanded `comp.get_facts().to_dataframe(...)` in `get_company_statements()` to include `concept` and `numeric_value` in the existing call.
+   - Added `_extract_period_end_shares_from_facts()` to extract strictly point-in-time `CommonStockSharesOutstanding` and `EntityCommonStockSharesOutstanding` (never weighted-average shares) matched by `period_end` date and fiscal period label, plus `FY YYYY` ↔ `Q4 YYYY` backfill.
+   - Added `comp.shares_outstanding` / live `MarketDataProvider.get_market_data()` / latest `shares_by_period` fallback for `latest_shares` when `company_data.csv` is absent.
+   - Added `test_extract_period_end_shares_from_facts_fills_missing_balance_sheet` in `tests/test_api.py`.
+
+### Verification
+- `.venv\Scripts\python.exe -m pytest tests/test_api.py -k "test_extract_period_end_shares_from_facts_fills_missing_balance_sheet or test_derived_fcff_and_ttm_statement_builders or test_company_details_falls_back_to_live_market_data_without_csv" -q`: **3 passed**.
+
+### Files Touched
+- `src/api/routes/company.py`, `tests/test_api.py`, `docs/PLAN.md`, `docs/LOGS/SESSION_LOG.md`

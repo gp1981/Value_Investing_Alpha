@@ -903,6 +903,81 @@ def _extract_period_end_shares(*reports: Optional[StatementReport]) -> Dict[str,
     return shares_by_period
 
 
+def _extract_period_end_shares_from_facts(
+    facts_df: Optional[pd.DataFrame],
+    period_end_dates: Dict[str, str],
+    target_periods: List[str],
+) -> Dict[str, float]:
+    """
+    Extract SEC point-in-time common shares from EntityFacts (DEI cover-page
+    EntityCommonStockSharesOutstanding and US-GAAP CommonStockSharesOutstanding)
+    for companies that omit share counts from the Balance Sheet presentation.
+    """
+    if facts_df is None or facts_df.empty or not target_periods:
+        return {}
+    if "concept" not in facts_df.columns or "numeric_value" not in facts_df.columns:
+        return {}
+
+    from edgar.dates import calculate_fiscal_year_for_label, fiscal_year_end_month as normalize_fye_month
+
+    fy_end_months = []
+    if "fiscal_period" in facts_df.columns and "period_end" in facts_df.columns:
+        for _, row in facts_df.iterrows():
+            if str(row.get("fiscal_period", "")).upper() != "FY":
+                continue
+            end = pd.to_datetime(row.get("period_end"), errors="coerce")
+            if pd.notna(end):
+                fy_end_months.append(normalize_fye_month(end.month, end.day))
+    fye_month = Counter(fy_end_months).most_common(1)[0][0] if fy_end_months else 12
+
+    by_date_and_concept: Dict[Tuple[str, str], float] = {}
+    by_label_and_concept: Dict[Tuple[str, str], float] = {}
+    target_set = set(target_periods)
+
+    for _, row in facts_df.iterrows():
+        raw_concept = str(row.get("concept") or "")
+        concept = raw_concept.split(":")[-1].lower()
+        if concept not in ("commonstocksharesoutstanding", "entitycommonstocksharesoutstanding"):
+            continue
+        raw_val = row.get("numeric_value")
+        if raw_val is None or pd.isna(raw_val):
+            continue
+        try:
+            shares = float(raw_val)
+        except (TypeError, ValueError):
+            continue
+        if not (math.isfinite(shares) and shares > 0):
+            continue
+
+        end = pd.to_datetime(row.get("period_end"), errors="coerce")
+        if pd.notna(end):
+            end_iso = end.date().isoformat()
+            by_date_and_concept.setdefault((concept, end_iso), shares)
+
+            fp = str(row.get("fiscal_period") or "").upper()
+            fy = calculate_fiscal_year_for_label(end.date(), fye_month)
+            if fp == "FY":
+                lbl = f"FY {fy}"
+                if lbl in target_set:
+                    by_label_and_concept.setdefault((concept, lbl), shares)
+            elif fp in {"Q1", "Q2", "Q3", "Q4"}:
+                lbl = f"{fp} {fy}"
+                if lbl in target_set:
+                    by_label_and_concept.setdefault((concept, lbl), shares)
+
+    out: Dict[str, float] = {}
+    for period in target_periods:
+        p_date = period_end_dates.get(period)
+        for target_concept in ("commonstocksharesoutstanding", "entitycommonstocksharesoutstanding"):
+            if p_date and (target_concept, p_date) in by_date_and_concept:
+                out[period] = by_date_and_concept[(target_concept, p_date)]
+                break
+            if (target_concept, period) in by_label_and_concept:
+                out[period] = by_label_and_concept[(target_concept, period)]
+                break
+    return out
+
+
 def _calculate_period_end_market_caps(
     shares_by_period: Dict[str, float],
     period_end_dates: Dict[str, str],
@@ -1200,7 +1275,9 @@ def get_company_multiperiod_statements(
                 try:
                     facts = comp.get_facts()
                     if facts is not None:
-                        statement_facts_df = facts.to_dataframe(columns=["period_end", "fiscal_period"])
+                        statement_facts_df = facts.to_dataframe(
+                            columns=["period_end", "fiscal_period", "fiscal_year", "concept", "numeric_value"]
+                        )
                 except Exception as exc:
                     logger.warning("Could not extract SEC period-end dates for %s: %s", clean_ticker, exc)
             return _period_end_dates_from_facts(statement_facts_df, period_labels)
@@ -1239,14 +1316,53 @@ def get_company_multiperiod_statements(
         q_ttm_cf = _build_ttm_statement(cf_report, q_cf_report, rolling=True)
 
         shares_by_period = _extract_period_end_shares(bs_report, q_bs_report)
+        period_end_dates: Dict[str, str] = {}
+        all_statement_periods: List[str] = []
+        for rep in (bs_report, is_report, cf_report, q_bs_report, q_is_report, q_cf_report):
+            if rep:
+                period_end_dates.update(rep.period_end_dates)
+                for p in rep.periods:
+                    if p not in all_statement_periods:
+                        all_statement_periods.append(p)
+
+        if statement_facts_df is not None and all_statement_periods:
+            facts_shares = _extract_period_end_shares_from_facts(
+                statement_facts_df,
+                period_end_dates,
+                all_statement_periods,
+            )
+            for p, sh in facts_shares.items():
+                shares_by_period.setdefault(p, sh)
+
+        # Backfill FY YYYY <-> Q4 YYYY when they share the fiscal year-end
+        for p in list(shares_by_period.keys()):
+            if p.startswith("FY "):
+                q4_p = "Q4 " + p[3:]
+                shares_by_period.setdefault(q4_p, shares_by_period[p])
+            elif p.startswith("Q4 "):
+                fy_p = "FY " + p[3:]
+                shares_by_period.setdefault(fy_p, shares_by_period[p])
+
         market_snapshot = _load_local_market_snapshot(clean_ticker)
         latest_shares = market_snapshot.get("shares_outstanding")
+        if latest_shares is None:
+            comp_shares = getattr(comp, "shares_outstanding", None)
+            if comp_shares and math.isfinite(float(comp_shares)) and float(comp_shares) > 0:
+                latest_shares = float(comp_shares)
+        if latest_shares is None:
+            try:
+                live_md = get_integrator().market.get_market_data(clean_ticker)
+                if live_md and live_md.shares_outstanding > 0:
+                    latest_shares = float(live_md.shares_outstanding)
+            except Exception:
+                pass
+        if latest_shares is None:
+            for p in all_statement_periods:
+                if p in shares_by_period:
+                    latest_shares = shares_by_period[p]
+                    break
+
         market_cap_val = market_snapshot.get("market_cap")
-        period_end_dates = {}
-        if bs_report:
-            period_end_dates.update(bs_report.period_end_dates)
-        if q_bs_report:
-            period_end_dates.update(q_bs_report.period_end_dates)
         market_cap_by_period = _calculate_period_end_market_caps(
             shares_by_period,
             period_end_dates,

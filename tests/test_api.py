@@ -750,3 +750,43 @@ def test_company_details_falls_back_to_live_market_data_without_csv(monkeypatch)
     assert body["price"] == 180.0
     assert body["market_data_status"] == "live_yfinance"
     company._company_cache.pop("GOOGL", None)
+
+
+def test_extract_period_end_shares_from_facts_fills_missing_balance_sheet():
+    """Issue #23: EntityFacts point-in-time share counts populate when BS omits shares."""
+    import pandas as pd
+    from src.api.routes.company import _extract_period_end_shares_from_facts
+
+    facts_df = pd.DataFrame([
+        {
+            "concept": "dei:EntityCommonStockSharesOutstanding",
+            "numeric_value": 12_300_000_000.0,
+            "period_end": "2024-12-31",
+            "fiscal_period": "FY",
+            "fiscal_year": 2024,
+        },
+        {
+            "concept": "us-gaap:CommonStockSharesOutstanding",
+            "numeric_value": 12_450_000_000.0,
+            "period_end": "2024-09-30",
+            "fiscal_period": "Q3",
+            "fiscal_year": 2024,
+        },
+        {
+            "concept": "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding",
+            "numeric_value": 99_999_999_999.0,
+            "period_end": "2024-12-31",
+            "fiscal_period": "FY",
+            "fiscal_year": 2024,
+        },
+    ])
+
+    shares = _extract_period_end_shares_from_facts(
+        facts_df,
+        {"FY 2024": "2024-12-31", "Q3 2024": "2024-09-30"},
+        ["FY 2024", "Q3 2024"],
+    )
+    assert shares == {
+        "FY 2024": 12_300_000_000.0,
+        "Q3 2024": 12_450_000_000.0,
+    }
